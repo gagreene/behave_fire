@@ -92,8 +92,10 @@ def normalize_fuel_identifier(value):
     :param value: Real fuel identifier scalar or array; nonfinite IDs are undefined.
     :return: Owned int32 IDs in 0..256; masked and fractional identifiers still raise.
     """
-    from ..components.fuel_models_array import _fuel_model_indices
+    from ..components.fuel_models_array import _OBJECT_ID_MESSAGE, _fuel_model_indices
 
+    if np.asarray(np.ma.getdata(value)).dtype == object:
+        raise TypeError(_OBJECT_ID_MESSAGE)
     _validate_value(value)
     if np.ma.isMaskedArray(value) and np.ma.getmaskarray(value).any():
         raise ValueError('A typed identifier cannot be missing.')

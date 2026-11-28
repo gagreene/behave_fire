@@ -12,7 +12,7 @@ Metric model moisture-of-extinction percentages are stored as fractions here.
 """
 import copy
 
-from ..components.fuel_models import _reject_complex_registry_value, _validate_record
+from ..components.fuel_models import _validate_record, _validate_registry_value
 from ._bridge import _native
 from ._serialization import NativeState as _NativeState
 from .behave_units import FractionUnits, HeatOfCombustionUnits, LengthUnits, LoadingUnits, SurfaceAreaToVolumeUnits
@@ -422,8 +422,9 @@ class FuelModels(_NativeState):
                 ('dead_10h', fuel_load_ten_hour), ('dead_100h', fuel_load_hundred_hour),
                 ('live_herb', fuel_load_live_herbaceous), ('live_woody', fuel_load_live_woody),
                 ('savr_1h', savr_one_hour), ('savr_live_herb', savr_live_herbaceous),
-                ('savr_live_woody', savr_live_woody), ('is_dynamic', is_dynamic)):
-            _reject_complex_registry_value(fuel_model_number, field, value)
+                ('savr_live_woody', savr_live_woody), ('is_dynamic', is_dynamic), ('code', code),
+                ('name', name)):
+            _validate_registry_value(fuel_model_number, field, value)
         fuel_bed_depth = LengthUnits.toBaseUnits(fuel_bed_depth, length_units)
         moisture_of_extinction_dead = FractionUnits.toBaseUnits(moisture_of_extinction_dead, moisture_units)
         heat_of_combustion_dead = HeatOfCombustionUnits.toBaseUnits(heat_of_combustion_dead, heat_of_combustion_units)
@@ -436,6 +437,13 @@ class FuelModels(_NativeState):
         savr_one_hour = SurfaceAreaToVolumeUnits.toBaseUnits(savr_one_hour, savr_units)
         savr_live_herbaceous = SurfaceAreaToVolumeUnits.toBaseUnits(savr_live_herbaceous, savr_units)
         savr_live_woody = SurfaceAreaToVolumeUnits.toBaseUnits(savr_live_woody, savr_units)
+        # The unit conversions return 0-d arrays; a registry stores plain scalars.
+        (fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+         fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+         fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody) = (float(value) for value in (
+             fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+             fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+             fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody))
         self.fuel_models_[fuel_model_number] = {'code': code[:3], 'name': name, 'fuel_bed_depth': fuel_bed_depth,
             'moisture_of_extinction_dead': moisture_of_extinction_dead,
             'heat_of_combustion_dead': heat_of_combustion_dead, 'heat_of_combustion_live': heat_of_combustion_live,

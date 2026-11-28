@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ._ownership import _owned_inputs
-from .components.fuel_models import _REGISTRY_VALUE_FIELDS, _reject_complex_registry_value
+from .components.fuel_models import _validate_record
 
 # Entries are parameter/layout proofs, never a catch-and-retry permission.
 # Further operations enter this table only with complete, nonzero-imaginary tests.
@@ -109,8 +109,7 @@ def snapshot_registry(fuel_models):
     if not isinstance(fuel_models, FuelModels):
         raise TypeError('fuel_models must be a FuelModels registry or provide to_python()')
     for number, record in fuel_models.fuel_models_.items():
-        for name in _REGISTRY_VALUE_FIELDS:
-            _reject_complex_registry_value(number, name, record.get(name))
+        _validate_record(number, record)
     return RegistrySnapshot(copy.deepcopy(fuel_models))
 
 

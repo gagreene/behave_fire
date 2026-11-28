@@ -6,7 +6,7 @@
   "source_sha256_lf": {
     "behave_units": "c60185999a863b8fdfc1452155a792e996b06c4661bb247f1d49e314ad4d880a",
     "fine_dead_fuel_moisture_tool": "de7bf4297525d929e627e7f317f0ae0410829e35185f2023592588b6c14fd18e",
-    "fuel_models": "ad2133d391b6c8d4147b7adb2751b92d1917e18c304e8409aecb33c50fc03ddd",
+    "fuel_models": "a534037e0f400d5f7e0926c273d2010d5d3333bac45f2dba41495c71431cc9ac",
     "species_master_table": "63a6412e39cd51ffe3cb9a1366a64fecbef6b15b12e40b20a350372f03fda568"
   },
   "species_records": 24

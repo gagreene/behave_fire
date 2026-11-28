@@ -33,46 +33,14 @@ except ImportError:
         SurfaceAreaToVolumeUnits,
     )
 
-# Registry fields that hold numbers or flags; none may be complex.
-_REGISTRY_VALUE_FIELDS = (
+# Registry fields by the single scalar type each must hold.
+_REGISTRY_TEXT_FIELDS = ('code', 'name')
+_REGISTRY_NUMBER_FIELDS = (
     'fuel_bed_depth', 'moisture_of_extinction_dead', 'heat_of_combustion_dead', 'heat_of_combustion_live',
     'dead_1h', 'dead_10h', 'dead_100h', 'live_herb', 'live_woody', 'savr_1h', 'savr_live_herb', 'savr_live_woody',
-    'is_dynamic', 'is_defined', 'is_reserved',
 )
-
-
-def _contains_complex(value):
-    """Find a complex value, including one boxed in an object array, a masked array, or a sequence.
-
-    :param value: Registry value or container.
-    :return: ``True`` when the value or any element is complex.
-    """
-    if getattr(getattr(value, 'dtype', None), 'kind', None) == 'c':
-        return True
-    if isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real):
-        return True
-    if isinstance(value, np.ma.MaskedArray):
-        value = np.ma.getdata(value)
-    if isinstance(value, np.ndarray):
-        return value.dtype.kind == 'O' and any(_contains_complex(item) for item in value.reshape(-1))
-    if isinstance(value, (list, tuple, set, frozenset)):
-        return any(_contains_complex(item) for item in value)
-    return False
-
-
-def _reject_complex_registry_value(number, name, value):
-    """Reject a complex value in fuel-registry data before it is cast to a real lookup array.
-
-    Complex Python and NumPy scalars, complex arrays, and complex values boxed in object or masked arrays are
-    rejected even when the imaginary part is zero. Calculation inputs are not registry data and are not checked.
-
-    :param number: Fuel model number, named in the error.
-    :param name: Registry field name, named in the error.
-    :param value: Registry value to check.
-    :return: None; raises ``TypeError`` for a complex value.
-    """
-    if _contains_complex(value):
-        raise TypeError(f'Fuel model {number} field {name}: complex values are not accepted in a fuel registry')
+_REGISTRY_FLAG_FIELDS = ('is_dynamic', 'is_defined', 'is_reserved')
+_REGISTRY_VALUE_FIELDS = _REGISTRY_TEXT_FIELDS + _REGISTRY_NUMBER_FIELDS + _REGISTRY_FLAG_FIELDS
 
 
 def _validate_record(number, record):
@@ -84,9 +52,38 @@ def _validate_record(number, record):
     """
     if record is not None:
         for name in _REGISTRY_VALUE_FIELDS:
-            _reject_complex_registry_value(number, name, record.get(name))
+            if name in record:
+                _validate_registry_value(number, name, record[name])
     return record
 
+
+def _validate_registry_value(number, name, value):
+    """Require a fuel-registry field to hold the scalar type it is defined to hold.
+
+    Physical fields hold real Python or NumPy numbers (not booleans), flags hold booleans, and ``code`` and
+    ``name`` hold strings. Complex values, including ``12 + 0j``, and every container (an array, a masked array,
+    a list, a tuple, a mapping, a set) are rejected before any cast or truth test. Calculation inputs are not
+    registry data and are not checked.
+
+    :param number: Fuel model number, named in the error.
+    :param name: Registry field name, named in the error.
+    :param value: Registry value to check.
+    :return: None; raises ``TypeError`` naming the model and field for an invalid value.
+    """
+    if name in _REGISTRY_TEXT_FIELDS:
+        valid, expected = isinstance(value, str), 'a string'
+    elif name in _REGISTRY_FLAG_FIELDS:
+        valid, expected = isinstance(value, (bool, np.bool_)), 'a boolean'
+    else:
+        valid = isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
+        expected = 'a real number'
+    if valid:
+        return
+    if isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real) or (
+            getattr(getattr(value, 'dtype', None), 'kind', None) == 'c'):
+        raise TypeError(f'Fuel model {number} field {name}: complex values are not accepted in a fuel registry')
+    raise TypeError(f'Fuel model {number} field {name}: expected {expected}, got {type(value).__name__}; '
+                    'fuel registry fields must be scalar')
 
 class FuelModels:
     """
@@ -852,8 +849,9 @@ class FuelModels:
                 ('dead_10h', fuel_load_ten_hour), ('dead_100h', fuel_load_hundred_hour),
                 ('live_herb', fuel_load_live_herbaceous), ('live_woody', fuel_load_live_woody),
                 ('savr_1h', savr_one_hour), ('savr_live_herb', savr_live_herbaceous),
-                ('savr_live_woody', savr_live_woody), ('is_dynamic', is_dynamic)):
-            _reject_complex_registry_value(fuel_model_number, field, value)
+                ('savr_live_woody', savr_live_woody), ('is_dynamic', is_dynamic), ('code', code),
+                ('name', name)):
+            _validate_registry_value(fuel_model_number, field, value)
 
         # --- Convert all inputs to internal base units before storage ---
         fuel_bed_depth             = LengthUnits.toBaseUnits(fuel_bed_depth, length_units)
@@ -871,6 +869,13 @@ class FuelModels:
         savr_live_herbaceous       = SurfaceAreaToVolumeUnits.toBaseUnits(savr_live_herbaceous,   savr_units)
         savr_live_woody            = SurfaceAreaToVolumeUnits.toBaseUnits(savr_live_woody,        savr_units)
 
+        # The unit conversions return 0-d arrays; a registry stores plain scalars.
+        (fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+         fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+         fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody) = (float(value) for value in (
+             fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+             fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+             fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody))
         self.fuel_models_[fuel_model_number] = {
             'code': code[:3],
             'name': name,

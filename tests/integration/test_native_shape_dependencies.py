@@ -183,3 +183,27 @@ def test_user_waf_ignores_unrelated_canopy_shape():
     actual=surface.calculate_surface_wind_adjustment_factor(**inputs)
     assert actual.shape==expected.shape
     np.testing.assert_allclose(actual,expected)
+
+
+def test_crowning_surface_fire_spread_rate_rejects_boolean_shapes_like_the_reference():
+    from behave_fire.components import crown as reference
+    from behave_fire.components import fuel_models_array
+    from behave_fire.components.fuel_models import FuelModels
+    from behave_fire.components.surface import (
+        build_particle_arrays,
+        calculate_fuelbed_intermediates,
+        calculate_reaction_intensity,
+    )
+    from behave_fire.rust import crown
+
+    lut = fuel_models_array.build_fuel_lookup_arrays(FuelModels())
+    particles = build_particle_arrays(lut=lut, fuel_model_grid=np.array([10], dtype=np.int32), m1h=np.array([.06]),
+                                      m10h=np.array([.07]), m100h=np.array([.08]), mlh=np.array([.6]),
+                                      mlw=np.array([.9]))
+    bed = calculate_fuelbed_intermediates(p=particles)
+    reaction = calculate_reaction_intensity(ib=bed)
+    for shape in ((False,), False, (True,), (np.bool_(True),)):
+        with pytest.raises(TypeError):
+            reference.calculate_crowning_surface_fire_spread_rate(reaction, bed, 2., shape, 25.)
+        with pytest.raises(TypeError):
+            crown.calculate_crowning_surface_fire_spread_rate(reaction, bed, 2., shape, 25.)

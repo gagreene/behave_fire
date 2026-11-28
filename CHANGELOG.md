@@ -7,32 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Close gaps in the fuel-registry and fuel-identifier checks. A complex value boxed in an object or
-  masked array, a list, or a tuple is rejected like a plain complex value, and the registry is
-  validated before a getter, `clear_custom_fuel_model`, or a setter reads a stored field, so a
-  complex `is_reserved` can no longer let a standard model be cleared. Object-array fuel
-  identifiers keep their earlier results (numeric text and missing values included) except that
-  they are compared exactly, a nested sequence raises `ValueError`, and a value such as
-  `Decimal("256.000000000000000001")` maps to the undefined row. The native crowning spread rate
-  accepts an integer `S` and ignores the unused bed depth's shape.
-- Reject complex values in fuel-registry data on every backend, before they are cast to a real
-  lookup array, including complex values with a zero imaginary part and NumPy `complex64` and
-  `complex128` scalars. The `TypeError` names the fuel model number and the registry field.
-  Complex calculation inputs are not registry data and keep their existing behavior.
-- Honor an explicit `S` in the native `calculate_crowning_surface_fire_spread_rate`, so its
-  output has the shape the Python reference returns. Compare object-array fuel identifiers by
-  their original value, so `Decimal("256.000000000000000001")` no longer rounds onto model 256
-  and `10**400` no longer overflows.
-- Keep generated example data (src/examples/data and src/examples/results) out of the
+- **Compatibility change:** a fuel-identifier array with `dtype=object` is rejected with a `TypeError`
+  on the Python, Rust, and `auto` backends, even when every element is an integer. Validate the
+  identifiers and convert them to an integer or float dtype first. Integer, unsigned, and float
+  identifier arrays, and calculation inputs, behave as before. This replaces element-by-element
+  handling of object arrays that could round or narrow a value onto a real model (for example
+  `Decimal("256.000000000000000001")` or a masked cell).
+- **Compatibility change:** fuel-registry records stay mappings but now require scalar field values:
+  real Python or NumPy numbers for the physical fields (not booleans), booleans for `is_dynamic`,
+  `is_defined`, and `is_reserved`, and strings for `code` and `name`. Complex values, including
+  `12 + 0j` and NumPy `complex64` and `complex128` scalars, and every container (an array, a masked
+  array, a list, a tuple, a mapping, a set) raise a `TypeError` that names the fuel model number
+  and the field. The check runs before any cast or truth test: in both lookup builders, the `auto`
+  registry snapshot, `get`, `get_fuel_model`, `clear_custom_fuel_model`, and `set_custom_fuel_model`,
+  so a bad `is_reserved` can no longer let a standard model be cleared. `set_custom_fuel_model` now
+  stores plain floats where it used to store 0-d arrays; the reference fixtures that recorded those
+  arrays are regenerated with identical values.
+- The native `calculate_crowning_surface_fire_spread_rate` honors an explicit `S` (a tuple, an
+  integer, or `np.int64`; a boolean dimension raises `TypeError` as in NumPy) so its output has the
+  shape the Python reference returns, and the unused bed depth no longer adds an axis.
+  `calculate_crown_surface_fire` accepts an integer `S` as well.- Keep generated example data (src/examples/data and src/examples/results) out of the
   source distribution, and make the Rust-only consumer check fail when Python is installed
   (a negated command does not trip set -e).
-- Fix three Python/Rust parity defects found in review. An object-array fuel identifier above
-  the table (for example 256.5) is bounds-checked before it is narrowed, so it no longer
-  selects model 256. The native Surface rate vector keeps the shape of the wind inputs for
-  `y_component`, which does not depend on `slope_phi`. An unused `user_waf` no longer joins the
-  native broadcast outside `UserInput` mode. The fixtures' source hash for
-  `fuel_models_array.py` is refreshed; no fixture value changes.
-- Add machine-checked local C++ comparison receipts (`tools/cpp_receipt.py`) for use when the
+- Fix two Python/Rust parity defects found in review. The native Surface rate vector keeps the
+  shape of the wind inputs for `y_component`, which does not depend on `slope_phi`, and an unused
+  `user_waf` no longer joins the native broadcast outside `UserInput` mode.- Add machine-checked local C++ comparison receipts (`tools/cpp_receipt.py`) for use when the
   pinned upstream C++ reference changes. A receipt binds one platform's full local comparison
   to the tested commit, sources, fixture inventory, extension, toolchains, and host;
   verification reads the archived reports and re-applies the Surface caps and exact rules.

@@ -422,6 +422,7 @@ The single public entry point for array/raster fire behavior calculations. Key m
 
 `FuelModels` ships with the standard models: the original 13, Scott–Burgan 40, and the metric (V-, M-, F-) models, stored in US customary units. Custom models can be registered with `set_custom_fuel_model()` (with unit arguments) or by populating the `fuel_models_` dict with the required field set. The Rust registry offers typed add/remove/get operations.
 
+Registry values are scalars: real Python or NumPy numbers for the physical fields, booleans for `is_dynamic`, `is_defined`, and `is_reserved`, and strings for `code` and `name`. A complex value (including `12 + 0j`) or a container in any field raises a `TypeError` that names the model and the field, on the Python, Rust, and `auto` backends. A fuel-model identifier array must have a numeric dtype: an array with `dtype=object` is rejected on every backend, even when every element is an integer, so convert validated identifiers to an integer or float dtype first (for example `np.asarray(ids, dtype=np.int32)`). Integer and float identifier arrays and calculation inputs are unaffected.
 #### Ignition support
 
 Firebrand ignition remains supported. `calculate_lightning_ignition_probability()` emits `DeprecationWarning` because upstream Behave removed the model, citing an unreliable scientific basis. The function and its package re-export retain their existing signatures and numerical results for compatibility. No replacement lightning model or removal version is specified.

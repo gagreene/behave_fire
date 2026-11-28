@@ -159,9 +159,12 @@ def _shape_of(value):
     :return: Tuple of Python integers.
     """
     try:
-        return tuple(operator.index(axis) for axis in value)
+        axes = tuple(value)
     except TypeError:
-        return (operator.index(value),)
+        axes = (value,)
+    if any(isinstance(axis, (bool, np.bool_)) for axis in axes):
+        raise TypeError('shape dimensions must be integers, not booleans')
+    return tuple(operator.index(axis) for axis in axes)
 
 def execute_component(operation, arguments, *, threads=1):
     """Execute normalized component data without dtype, mask, or object payloads.
