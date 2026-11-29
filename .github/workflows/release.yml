@@ -55,7 +55,12 @@ jobs:
               ;;
             *) exit 0 ;;
           esac
-          test "$(git cat-file -t "$GITHUB_REF")" = tag
+          # Checkout can replace the local annotated tag with its peeled commit.
+          git fetch --no-tags origin "$GITHUB_REF"
+          if [[ "$(git cat-file -t FETCH_HEAD)" != tag || "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$GITHUB_SHA" ]]; then
+            echo "The release tag must be annotated and point to the workflow commit."
+            exit 1
+          fi
           python - "$prefix" <<'PY'
           import os
           from pathlib import Path
