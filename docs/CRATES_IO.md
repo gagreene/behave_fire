@@ -13,7 +13,9 @@ version requirement in `behave-py`) is a version-only change. No manifest or loc
 change needs new C++ comparison evidence unless it changes the pinned C++ reference.
 A read-only crates.io query on 2026-11-04 returned no existing `behave-fire`
 package. This does not reserve the name or establish ownership. Recheck both
-before the first upload. The Python version and its `v*` tags are independent.
+before the first upload. Python uses `testpypi-v*` for its rehearsal from
+`pre_release` and `v*` for production. Its version and tags are independent of
+the crate's release. [Python release procedure](RELEASING.md)
 
 ## Local artifact verification
 

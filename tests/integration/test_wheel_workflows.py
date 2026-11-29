@@ -172,9 +172,19 @@ def test_pypi_publication_requires_a_tag_push():
     # A manual dispatch on a tag ref also has refs/tags/v*; only the tag push may publish to PyPI.
     assert jobs['publish-pypi']['if'] == ("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') "
                                           "&& vars.PYPI_PUBLISHING_ENABLED == 'true'")
-    assert jobs['publish-testpypi']['if'] == ("github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi' "
-                                              "&& vars.TESTPYPI_PUBLISHING_ENABLED == 'true'")
+    assert release['on']['push']['tags'] == ['v*', 'testpypi-v*']
+    assert jobs['publish-testpypi']['if'] == (
+        "startsWith(github.ref, 'refs/tags/testpypi-v') && "
+        "(github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi')) "
+        "&& vars.TESTPYPI_PUBLISHING_ENABLED == 'true'")
     assert jobs['publish-pypi']['environment']['name'] == 'pypi'
+    assert jobs['publish-testpypi']['environment']['name'] == 'testpypi'
+    policy = jobs['release-policy']['steps'][-1]['run']
+    assert 'A TestPyPI dispatch requires a testpypi-v* RC tag' in policy
+    assert 'refs/tags/testpypi-v*)\n' in policy
+    assert 'origin/pre_release' in policy
+    assert 'origin/master' in policy
+    assert 'A TestPyPI tag requires a release-candidate version' in policy
 
 
 def test_reusable_ci_callers_grant_the_permissions_its_jobs_request():

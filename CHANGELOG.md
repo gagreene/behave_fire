@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Rehearse Python release candidates on TestPyPI from `pre_release` with an
+  annotated `testpypi-v*` tag that matches the RC version. Promote the final
+  version only after the rehearsal passes. Production PyPI uses the `v*` tag
+  route from released `master` history.
 - **Compatibility change:** a fuel-identifier array with `dtype=object` is rejected with a `TypeError`
   on the Python, Rust, and `auto` backends, even when every element is an integer. Validate the
   identifiers and convert them to an integer or float dtype first. Integer, unsigned, and float

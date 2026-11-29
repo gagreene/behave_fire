@@ -612,7 +612,7 @@ Useful tools under `tools/`: `compare_backends.py` (Rust versus the frozen Pytho
 
 Read [docs/CONTRIBUTION_PROCEDURES.md](docs/CONTRIBUTION_PROCEDURES.md) before opening a pull request. The procedures cover branch routing, commit rules, the local checks recorded in every pull request, and the rules for numerical changes.
 
-Every pull request targets `pre_release`, the integration branch for the next release. `master` holds released code only: the repository owner promotes `pre_release` into `master` through a pull request, chooses the version at that point, and tags it. An urgent fix to released code uses a `hotfix/` branch from `master` and is merged back into `pre_release`.
+Next-release pull requests target `pre_release`, the integration branch for the next release. Rehearse Python release candidates on TestPyPI from `pre_release` with an annotated tag such as `testpypi-v0.1.0rc1`. Once the rehearsal passes, the owner promotes the final version into `master` through a pull request and authorizes its production tag. An urgent fix to released code uses a `hotfix/` branch from `master` and is merged back into `pre_release`. [Release procedure](docs/RELEASING.md)
 
 Before submitting a change:
 

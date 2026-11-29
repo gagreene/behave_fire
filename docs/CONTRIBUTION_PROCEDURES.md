@@ -80,9 +80,11 @@ needs new C++ comparison evidence unless it changes the pinned C++ reference (se
 "Pinned C++ comparisons"). Two branches live permanently, and neither may ever
 be deleted:
 
-- `master` holds released code only. Every release tag is on `master`.
+- `master` holds released code only. Production release tags point to commits
+  reachable from `master`.
 - `pre_release` is the integration branch for all work toward the next release,
-  whatever its size.
+  whatever its size. TestPyPI rehearsal tags point to approved commits on
+  `pre_release`.
 
 Route every change as follows:
 
@@ -139,22 +141,26 @@ go in a `Breaking changes and action needed` block of the same section.
 
 1. Confirm that `pre_release` holds everything intended for the release and that
    every PR in it has its test record.
-2. Set the version in a version-bump PR into `pre_release`. Along with a hotfix PR, it
-   is the only PR that changes the version. It edits the version in
-   `rust/crates/behave-py/Cargo.toml` and the matching `rust/Cargo.lock` entry; the
-   Python version is dynamic and comes from that manifest, so `pyproject.toml` never
-   carries a version. For a final release, the same PR renames the `Unreleased` heading
-   of `CHANGELOG.md` to the new version and date. Release candidates (`rcN`) keep the
-   `Unreleased` heading until the final release.
-3. Open a promotion PR from `pre_release` into `master`. Its description carries the
-   test record for the head of `pre_release`.
-4. After the owner merges it, run the full test suite on Linux, macOS, and Windows
-   before tagging (use the CI matrix when one is configured), then create an
-   annotated tag on `master`. Release tags use the `vMAJOR.MINOR.PATCH` form (for
-   example, `v1.2.3`).
-5. `master` is now one merge commit ahead of `pre_release`: merge `master` back into
-   `pre_release` through a PR, as a merge commit, so that the two branches stay equal
-   after every release.
+2. Set the RC version in a version-bump PR into `pre_release`. It edits
+   `rust/crates/behave-py/Cargo.toml` and the matching `rust/Cargo.lock` entry.
+   Python reads its version from the manifest. Release candidates keep the
+   `Unreleased` heading in `CHANGELOG.md`. Version-bump and hotfix PRs are the
+   only PRs that change the version.
+3. Rehearse the approved RC from `pre_release` before promotion. Use the
+   authorized annotated `testpypi-vMAJOR.MINOR.PATCHrcN` tag and verify the
+   TestPyPI install tests before advancing. Fix rehearsal defects on
+   `pre_release` and bump `rcN` for the next upload. Follow the
+   [TestPyPI procedure](RELEASING.md#testpypi-rehearsal-from-pre_release).
+4. After rehearsal succeeds, land the final version-bump PR into `pre_release`
+   and rename the `Unreleased` heading to the final version and date.
+5. Open or refresh the promotion PR from `pre_release` into `master`.
+   Its description carries the full local test record for the final head.
+   The full promotion CI matrix must pass before the owner authorizes merge.
+6. After the owner merges it, verify the full test suite on Linux, macOS, and
+   Windows before tagging. Then create an authorized annotated production tag
+   in `vMAJOR.MINOR.PATCH` form on the verified `master` commit.
+7. Merge `master` back into `pre_release` through a PR, as a merge commit, so
+   that the two branches stay equal after every release.
 
 ### Hotfixes
 
@@ -381,7 +387,11 @@ Coding agents must obtain direct permission before pushing release tags.
 
 ## Python packaging and source tests
 
-Use the procedures in [RELEASING.md](RELEASING.md) for build-only GitHub runs, downloading the complete seven-platform native wheel set, the universal fallback wheel, and source distribution validation. Every tested OS/architecture has a native wheel, including Alpine/musl x86-64 and Windows ARM64; pure-only installation remains independently tested. Python-only source tests must use `uv sync --locked --no-install-project --extra test --extra dev` and `uv run --no-sync python -m pytest`; never install the project editable in that route. The native test route must run `python -m pytest --require-rust` against a built extension. The test extra contains pytest and PyYAML, without optional raster dependencies. All Python package release tags target approved released commits on `master`; the standalone Rust core has its own version and tag namespace.
+Use the procedures in [RELEASING.md](RELEASING.md) for build-only GitHub runs, downloading the complete seven-platform native wheel set, the universal fallback wheel, and source distribution validation. Every tested OS/architecture has a native wheel, including Alpine/musl x86-64 and Windows ARM64; pure-only installation remains independently tested. Python-only source tests must use `uv sync --locked --no-install-project --extra test --extra dev` and `uv run --no-sync python -m pytest`; never install the project editable in that route. The native test route must run `python -m pytest --require-rust` against a built extension. The test extra contains pytest and PyYAML, without optional raster dependencies.
+
+Python TestPyPI tags target approved RC commits on `pre_release`. Production
+Python tags target approved released commits on `master`. The standalone Rust
+core has its own version and tag namespace.
 
 
 ## Test organization
