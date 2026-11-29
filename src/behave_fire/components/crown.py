@@ -23,7 +23,7 @@ Key design points
 import numpy as np
 
 from .behave_units import SpeedUnits, speed_from_base
-from .fuel_models_array import _fuel_model_indices
+from .fuel_models_array import _OBJECT_ID_MESSAGE, _fuel_model_indices
 from .surface import calculate_flame_length, calculate_twenty_foot_wind_speed
 
 # ---------------------------------------------------------------------------
@@ -408,6 +408,8 @@ def coerce_crown_fire_inputs(
     spatial shape ``S``.
     """
     slope_to_base = _load_slope_to_base()
+    if np.asarray(np.ma.getdata(fuel_model_grid)).dtype == object:
+        raise TypeError(_OBJECT_ID_MESSAGE)
     fm_grid = np.atleast_1d(np.asarray(fuel_model_grid, dtype=np.int32))
     slope_deg = slope_to_base(np.atleast_1d(np.asarray(slope, dtype=float)), slope_units)
     return {

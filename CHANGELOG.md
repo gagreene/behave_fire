@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Compatibility change:** a fuel-identifier array with `dtype=object` is rejected with a `TypeError`
+  on the Python, Rust, and `auto` backends, even when every element is an integer. Validate the
+  identifiers and convert them to an integer or float dtype first. Integer, unsigned, and float
+  identifier arrays, and calculation inputs, behave as before. This replaces element-by-element
+  handling of object arrays that could round or narrow a value onto a real model (for example
+  `Decimal("256.000000000000000001")` or a masked cell).
+- **Compatibility change:** fuel-registry records stay mappings but now require scalar field values:
+  real Python or NumPy numbers for the physical fields (not booleans), booleans for `is_dynamic`,
+  `is_defined`, and `is_reserved`, and strings for `code` and `name`. Complex values, including
+  `12 + 0j` and NumPy `complex64` and `complex128` scalars, and every container (an array, a masked
+  array, a list, a tuple, a mapping, a set) raise a `TypeError` that names the fuel model number
+  and the field. The check runs before any cast or truth test: in both lookup builders, the `auto`
+  registry snapshot, `get`, `get_fuel_model`, `clear_custom_fuel_model`, and `set_custom_fuel_model`,
+  so a bad `is_reserved` can no longer let a standard model be cleared. `set_custom_fuel_model` now
+  stores plain floats where it used to store 0-d arrays; the reference fixtures that recorded those
+  arrays are regenerated with identical values.
+  NumPy timedeltas are rejected as physical values, and the setters convert any accepted real scalar
+  (an `int`, a `Fraction`, a NumPy number) to a float before unit conversion on both backends.
+  A registry pickled with those 0-d arrays is migrated when restored: zero-dimensional real arrays in
+  the physical fields become floats, including in a saved `BehaveRun` and its `auto` registry
+  snapshot. Fresh assignments stay strict.
+- The native `calculate_crowning_surface_fire_spread_rate` honors an explicit `S` (a tuple, an
+  integer, or `np.int64`; a boolean dimension raises `TypeError` as in NumPy) so its output has the
+  shape the Python reference returns, and the unused bed depth no longer adds an axis.
+  `calculate_crown_surface_fire` accepts an integer `S` and returns one cell for a scalar shape.
+- Preserve attributes and slots on restored Python fuel registries and shared records during legacy
+  migration. Rust's unit-converting registry getters accept the same real scalar types as its setters.
+- Keep generated example data (src/examples/data and src/examples/results) out of the
+  source distribution, and make the Rust-only consumer check fail when Python is installed
+  (a negated command does not trip set -e).
+- Fix two Python/Rust parity defects found in review. The native Surface rate vector keeps the
+  shape of the wind inputs for `y_component`, which does not depend on `slope_phi`, and an unused
+  `user_waf` no longer joins the native broadcast outside `UserInput` mode.
 - Add machine-checked local C++ comparison receipts (`tools/cpp_receipt.py`) for use when the
   pinned upstream C++ reference changes. A receipt binds one platform's full local comparison
   to the tested commit, sources, fixture inventory, extension, toolchains, and host;

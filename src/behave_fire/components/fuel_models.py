@@ -12,6 +12,13 @@ Metric model moisture-of-extinction percentages are stored as fractions here.
   - is_dynamic, is_reserved, is_defined : bool
 """
 
+import copy
+import numbers
+from collections import UserDict
+from collections.abc import Mapping
+
+import numpy as np
+
 try:
     from .behave_units import (
         FractionUnits,
@@ -29,6 +36,103 @@ except ImportError:
         SurfaceAreaToVolumeUnits,
     )
 
+# Registry fields by the single scalar type each must hold.
+_REGISTRY_TEXT_FIELDS = ('code', 'name')
+_REGISTRY_NUMBER_FIELDS = (
+    'fuel_bed_depth', 'moisture_of_extinction_dead', 'heat_of_combustion_dead', 'heat_of_combustion_live',
+    'dead_1h', 'dead_10h', 'dead_100h', 'live_herb', 'live_woody', 'savr_1h', 'savr_live_herb', 'savr_live_woody',
+)
+_REGISTRY_FLAG_FIELDS = ('is_dynamic', 'is_defined', 'is_reserved')
+_REGISTRY_VALUE_FIELDS = _REGISTRY_TEXT_FIELDS + _REGISTRY_NUMBER_FIELDS + _REGISTRY_FLAG_FIELDS
+
+
+def _migrate_legacy_records(records):
+    """Convert zero-dimensional real arrays in physical fields of restored records to Python floats.
+
+    Registries saved before the scalar-only rule stored the unit-converted physical fields of a custom model as
+    plain zero-dimensional arrays. Only restoration of a legacy state uses this; values assigned to a live
+    registry stay strict, and masked arrays and other subclasses are left for validation to reject. The given
+    mapping and its records are never modified, because a shallow copy can share them.
+
+    :param records: Restored ``fuel_models_`` mapping from a legacy state.
+    :return: A mapping with the legacy values converted; the input unchanged when it is not a mapping.
+    """
+    if not isinstance(records, Mapping):
+        return records
+    updates = {}
+    by_identity = {}
+    for number, record in records.items():
+        if not isinstance(record, Mapping):
+            continue
+        key = id(record)
+        if key not in by_identity:
+            converted = {}
+            for name in _REGISTRY_NUMBER_FIELDS:
+                value = record.get(name)
+                if type(value) is np.ndarray and value.ndim == 0 and value.dtype.kind in 'fiu':
+                    converted[name] = float(value)
+            by_identity[key] = _updated_mapping(record, converted)
+        if by_identity[key] is not record:
+            updates[number] = by_identity[key]
+    return _updated_mapping(records, updates)
+
+
+def _updated_mapping(mapping, updates):
+    """Apply legacy field updates to a new mapping when needed.
+
+    :param mapping: Original registry or record mapping.
+    :param updates: Entries to replace.
+    :return: Original mapping for no updates, or a separate updated mapping.
+    """
+    if not updates:
+        return mapping
+    result = copy.copy(mapping) if isinstance(mapping, (dict, UserDict)) else dict(mapping)
+    result.update(updates)
+    return result
+
+
+def _validate_record(number, record):
+    """Check every registry field of one stored record before any lookup, conversion, or truth test.
+
+    :param number: Fuel model number, named in the error.
+    :param record: Stored registry record, or ``None`` when the model is absent.
+    :return: The record, unchanged.
+    """
+    if record is not None:
+        for name in _REGISTRY_VALUE_FIELDS:
+            if name in record:
+                _validate_registry_value(number, name, record[name])
+    return record
+
+
+def _validate_registry_value(number, name, value):
+    """Require a fuel-registry field to hold the scalar type it is defined to hold.
+
+    Physical fields hold real Python or NumPy numbers (not booleans), flags hold booleans, and ``code`` and
+    ``name`` hold strings. Complex values, including ``12 + 0j``, and every container (an array, a masked array,
+    a list, a tuple, a mapping, a set) are rejected before any cast or truth test. Calculation inputs are not
+    registry data and are not checked.
+
+    :param number: Fuel model number, named in the error.
+    :param name: Registry field name, named in the error.
+    :param value: Registry value to check.
+    :return: None; raises ``TypeError`` naming the model and field for an invalid value.
+    """
+    if name in _REGISTRY_TEXT_FIELDS:
+        valid, expected = isinstance(value, str), 'a string'
+    elif name in _REGISTRY_FLAG_FIELDS:
+        valid, expected = isinstance(value, (bool, np.bool_)), 'a boolean'
+    else:
+        valid = (isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
+                 and getattr(getattr(value, 'dtype', None), 'kind', None) != 'm')
+        expected = 'a real number'
+    if valid:
+        return
+    if isinstance(value, numbers.Complex) and not isinstance(value, numbers.Real) or (
+            getattr(getattr(value, 'dtype', None), 'kind', None) == 'c'):
+        raise TypeError(f'Fuel model {number} field {name}: complex values are not accepted in a fuel registry')
+    raise TypeError(f'Fuel model {number} field {name}: expected {expected}, got {type(value).__name__}; '
+                    'fuel registry fields must be scalar')
 
 class FuelModels:
     """
@@ -42,11 +146,39 @@ class FuelModels:
     def __getitem__(self, fuel_model_number):
         return self.fuel_models_[fuel_model_number]
 
+    def __getstate__(self):
+        """Capture Python's default instance and slot state with a registry schema version.
+
+        :return: Registry schema version and default object state.
+        """
+        return 2, object.__getstate__(self)
+
     def __init__(self):
         self.fuel_models_ = {}
         self._initialize_standard_fuel_models()
 
     # ------------------------------------------------------------------
+    def __setstate__(self, state):
+        """Restore a pickled or copied registry, converting only legacy zero-dimensional physical values.
+
+        :param state: Versioned registry snapshot or legacy default object state.
+        :return: None.
+        """
+        legacy = not (isinstance(state, tuple) and type(state[0]) is int)
+        if not legacy:
+            version, state = state
+            if version != 2:
+                raise ValueError('Unsupported Python fuel registry state version')
+        attributes, slots = state if isinstance(state, tuple) else (state, {})
+        if legacy and 'fuel_models_' in slots:
+            slots = {**slots, 'fuel_models_': _migrate_legacy_records(slots['fuel_models_'])}
+        elif legacy and attributes and 'fuel_models_' in attributes:
+            attributes = {**attributes, 'fuel_models_': _migrate_legacy_records(attributes['fuel_models_'])}
+        if attributes:
+            self.__dict__.update(attributes)
+        for name, value in slots.items():
+            setattr(self, name, value)
+
     def _initialize_standard_fuel_models(self):
         """
         Populate standard fuel records with upstream units and fractional moisture.
@@ -471,7 +603,7 @@ class FuelModels:
 
     def clear_custom_fuel_model(self, fuel_model_number):
         """Clear a custom (non-reserved) fuel model.  Mirrors C++ clearCustomFuelModel()."""
-        existing = self.fuel_models_.get(fuel_model_number)
+        existing = _validate_record(fuel_model_number, self.fuel_models_.get(fuel_model_number))
         if existing and existing.get('is_reserved', False):
             return False
         if fuel_model_number in self.fuel_models_:
@@ -481,7 +613,7 @@ class FuelModels:
     # ------------------------------------------------------------------
     def get(self, fuel_model_number):
         """Dictionary-like get; returns None if not found."""
-        return self.fuel_models_.get(fuel_model_number)
+        return _validate_record(fuel_model_number, self.fuel_models_.get(fuel_model_number))
 
     # ------------------------------------------------------------------
     # Getter methods matching C++ API
@@ -577,7 +709,7 @@ class FuelModels:
 
     def get_fuel_model(self, fuel_model_number):
         """Alias for get()."""
-        return self.fuel_models_.get(fuel_model_number)
+        return _validate_record(fuel_model_number, self.fuel_models_.get(fuel_model_number))
 
     def get_fuel_name(self, fuel_model_number):
         m = self.get(fuel_model_number)
@@ -783,9 +915,28 @@ class FuelModels:
         """
         if not 1 <= fuel_model_number <= 256:
             return False
-        existing = self.fuel_models_.get(fuel_model_number)
+        existing = _validate_record(fuel_model_number, self.fuel_models_.get(fuel_model_number))
         if existing and existing.get('is_reserved', False):
             return False
+
+        for field, value in (
+                ('fuel_bed_depth', fuel_bed_depth), ('moisture_of_extinction_dead', moisture_of_extinction_dead),
+                ('heat_of_combustion_dead', heat_of_combustion_dead),
+                ('heat_of_combustion_live', heat_of_combustion_live), ('dead_1h', fuel_load_one_hour),
+                ('dead_10h', fuel_load_ten_hour), ('dead_100h', fuel_load_hundred_hour),
+                ('live_herb', fuel_load_live_herbaceous), ('live_woody', fuel_load_live_woody),
+                ('savr_1h', savr_one_hour), ('savr_live_herb', savr_live_herbaceous),
+                ('savr_live_woody', savr_live_woody), ('is_dynamic', is_dynamic), ('code', code),
+                ('name', name)):
+            _validate_registry_value(fuel_model_number, field, value)
+
+        # Accepted physical scalars (an int, a Fraction, a NumPy real) become floats before unit conversion.
+        (fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+         fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+         fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody) = (float(value) for value in (
+             fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+             fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+             fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody))
 
         # --- Convert all inputs to internal base units before storage ---
         fuel_bed_depth             = LengthUnits.toBaseUnits(fuel_bed_depth, length_units)
@@ -803,6 +954,13 @@ class FuelModels:
         savr_live_herbaceous       = SurfaceAreaToVolumeUnits.toBaseUnits(savr_live_herbaceous,   savr_units)
         savr_live_woody            = SurfaceAreaToVolumeUnits.toBaseUnits(savr_live_woody,        savr_units)
 
+        # The unit conversions return 0-d arrays; a registry stores plain scalars.
+        (fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+         fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+         fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody) = (float(value) for value in (
+             fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+             fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+             fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody))
         self.fuel_models_[fuel_model_number] = {
             'code': code[:3],
             'name': name,
