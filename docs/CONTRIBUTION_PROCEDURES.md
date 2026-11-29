@@ -82,9 +82,9 @@ be deleted:
 
 - `master` holds released code only. Production release tags point to commits
   reachable from `master`.
-- `pre_release` is the integration branch for all work toward the next release,
-  whatever its size. TestPyPI rehearsal tags point to approved commits on
-  `pre_release`.
+- `pre_release` is the integration branch for all work toward the next release.
+  Review the final version there. Rehearse the Python RC on a temporary branch
+  from the exact release source.
 
 Route every change as follows:
 
@@ -139,28 +139,12 @@ go in a `Breaking changes and action needed` block of the same section.
 
 ### Releasing
 
-1. Confirm that `pre_release` holds everything intended for the release and that
-   every PR in it has its test record.
-2. Set the RC version in a version-bump PR into `pre_release`. It edits
-   `rust/crates/behave-py/Cargo.toml` and the matching `rust/Cargo.lock` entry.
-   Python reads its version from the manifest. Release candidates keep the
-   `Unreleased` heading in `CHANGELOG.md`. Version-bump and hotfix PRs are the
-   only PRs that change the version.
-3. Rehearse the approved RC from `pre_release` before promotion. Use the
-   authorized annotated `testpypi-vMAJOR.MINOR.PATCHrcN` tag and verify the
-   TestPyPI install tests before advancing. Fix rehearsal defects on
-   `pre_release` and bump `rcN` for the next upload. Follow the
-   [TestPyPI procedure](RELEASING.md#testpypi-rehearsal-from-pre_release).
-4. After rehearsal succeeds, land the final version-bump PR into `pre_release`
-   and rename the `Unreleased` heading to the final version and date.
-5. Open or refresh the promotion PR from `pre_release` into `master`.
-   Its description carries the full local test record for the final head.
-   The full promotion CI matrix must pass before the owner authorizes merge.
-6. After the owner merges it, verify the full test suite on Linux, macOS, and
-   Windows before tagging. Then create an authorized annotated production tag
-   in `vMAJOR.MINOR.PATCH` form on the verified `master` commit.
-7. Merge `master` back into `pre_release` through a PR, as a merge commit, so
-   that the two branches stay equal after every release.
+1. Confirm that `pre_release` includes the intended changes and their PR test records. Land the final package version and generated lockfile through review. Rename the `Unreleased` changelog section to the final version and date.
+2. Rehearse the exact release source on TestPyPI before promotion. A temporary branch from `pre_release` carries one binding version change in `rust/crates/behave-py/Cargo.toml` and the matching `rust/Cargo.lock` entry. Dispatch the approved TestPyPI release, check the artifacts and clean installs, and delete the temporary branch after recording the result. See the [TestPyPI rehearsal procedure](RELEASING.md#testpypi-rehearsal-from-pre_release).
+3. Validate the standalone Rust crate on the same release source. Record the package dry run, archive checks, and downstream Rust consumer results. Full CI already runs the archive and consumer checks. See [standalone crate verification](CRATES_IO.md#pre-promotion-rehearsal).
+4. Open or refresh the promotion PR from `pre_release` into `master`. Its description carries the full local test record for the final head and links the Python and Rust rehearsal evidence. The full promotion CI matrix must pass before the owner authorizes merge.
+5. Verify that the landed `master` tree matches the tested tree and that master CI passes. CI can reuse full promotion evidence for an identical tree. Obtain separate authorization before creating or pushing the annotated Python tag `vMAJOR.MINOR.PATCH` or publishing the [standalone Rust crate](CRATES_IO.md).
+6. Merge `master` back into `pre_release` through a PR as a merge commit, so that the two branches stay equal after every release.
 
 ### Hotfixes
 
@@ -383,15 +367,15 @@ The checkbox is a reviewer-enforced rule, not a GitHub-required status check. A
 checked box records the author's local test result; it does not replace review of
 the test output or prove that other operating systems passed.
 
-Coding agents must obtain direct permission before pushing release tags.
+Coding agents must obtain separate direct permission before dispatching a release workflow, creating or pushing release tags, changing deployment settings or publishing switches, approving a deployment, or publishing any package.
 
 ## Python packaging and source tests
 
 Use the procedures in [RELEASING.md](RELEASING.md) for build-only GitHub runs, downloading the complete seven-platform native wheel set, the universal fallback wheel, and source distribution validation. Every tested OS/architecture has a native wheel, including Alpine/musl x86-64 and Windows ARM64; pure-only installation remains independently tested. Python-only source tests must use `uv sync --locked --no-install-project --extra test --extra dev` and `uv run --no-sync python -m pytest`; never install the project editable in that route. The native test route must run `python -m pytest --require-rust` against a built extension. The test extra contains pytest and PyYAML, without optional raster dependencies.
 
-Python TestPyPI tags target approved RC commits on `pre_release`. Production
-Python tags target approved released commits on `master`. The standalone Rust
-core has its own version and tag namespace.
+TestPyPI uses an explicitly authorized dispatch from a temporary RC branch based
+on `pre_release`. Production Python tags target approved released commits on
+`master`. The standalone Rust core has its own version and tag namespace.
 
 
 ## Test organization

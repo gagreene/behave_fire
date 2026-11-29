@@ -89,41 +89,37 @@ Runner labels and setup-python ARM64 support were checked against [GitHub's runn
 
 ## Owner-only publisher setup
 
-1. Confirm ownership of `behave-fire` on PyPI and TestPyPI, or register the pending project with its correct owner. Project ownership and namespace registration require owner approval.
-2. Create protected GitHub environments `testpypi` and `pypi` and require owner
-   reviewers. Disable self-review as appropriate. Restrict `testpypi` deployments
-   to `testpypi-v*` tags and `pypi` deployments to `v*` tags.
-3. Register trusted publishers on each index: GitHub owner `gagreene`, repository `behave_fire`, workflow `release.yml`, and the matching environment (`testpypi` or `pypi`). See [PyPI trusted publisher documentation](https://docs.pypi.org/trusted-publishers/).
-4. After explicit owner authorization, enable only the intended repository variable: `TESTPYPI_PUBLISHING_ENABLED=true` or `PYPI_PUBLISHING_ENABLED=true`. These switches default to disabled when absent and prevent an unconfigured tag from publishing. The protected environment remains the final approval gate.
+1. Confirm ownership of `behave-fire` on PyPI and TestPyPI. Project ownership and namespace registration require owner approval.
+2. Use the protected GitHub environments `testpypi` and `pypi` with owner review. Allow the branch pattern `release/python-*` for TestPyPI and the tag pattern `v*` for PyPI. Changes to either environment require direct owner authorization.
+3. Register trusted publishers on each index for GitHub owner `gagreene`, repository `behave_fire`, workflow `release.yml`, and the matching environment. [PyPI trusted publisher documentation](https://docs.pypi.org/trusted-publishers/)
+4. After direct owner authorization, enable the intended repository variable, `TESTPYPI_PUBLISHING_ENABLED=true` or `PYPI_PUBLISHING_ENABLED=true`. An unset switch disables publication. Deployment approval remains a separate gate.
+
+### Transition from the tagged rehearsal
+
+Finish the existing `0.1.0rc2` release through its tagged procedure. Use its TestPyPI evidence for the source it rehearsed and land a reviewed final-version bump before promotion. Land this workflow and documentation update separately from that promotion. For the next release, confirm `release.yml` is registered for manual dispatch on the default branch, the candidate branch carries the updated workflow, and the owner has authorized the TestPyPI branch pattern. [GitHub manual dispatch requirements](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
 
 ## TestPyPI rehearsal from pre_release
 
-1. Land the RC version on `pre_release` through a version-bump PR. Confirm the
-   intended commit, the version in the bindings manifest, and that the RC version
-   is available on TestPyPI. Review the trusted publisher and `testpypi` environment
-   settings before enabling the TestPyPI switch.
-2. Set `RC_SHA` to the reviewed `pre_release` commit. Obtain separate authorization
-   for creating and pushing the matching annotated tag. For Python `0.1.0rc1` the
-   commands are:
+1. Land the final binding version and generated lockfile on `pre_release` through normal review. Record the exact release source SHA and confirm the next RC number is available on TestPyPI.
+2. Create a temporary branch from that SHA. For example, use `release/python-0.1.1rc1` for Python `0.1.1rc1`. Set `version = "0.1.1-rc.1"` in `rust/crates/behave-py/Cargo.toml` and regenerate the matching lock entry.
 
    ```sh
-   git tag -a testpypi-v0.1.0rc1 "$RC_SHA" -m "TestPyPI rehearsal for 0.1.0rc1"
-   git push origin refs/tags/testpypi-v0.1.0rc1
+   cargo update --manifest-path rust/Cargo.toml -p behave-py --offline
+   cargo metadata --manifest-path rust/Cargo.toml --format-version 1 --no-deps --locked
    ```
 
-   The tag push runs `release.yml` from that commit. The policy checks the
-   annotation, `pre_release` ancestry, and the exact RC version. TestPyPI
-   publication requires full CI, the enabled TestPyPI switch, and approval for
-   the protected `testpypi` deployment. Verify the run's ref and SHA before approval.
-   If the release workflow is registered for manual dispatch, an authorized
-   `target=testpypi` dispatch also requires the matching RC tag.
-3. Download the publishing run's `distributions` artifact. Match the TestPyPI
-   filenames and SHA-256 digests against it. Verify installs from the native
-   wheel, pure wheel, and sdist in separate clean environments, with dependencies
-   obtained from PyPI. Record the tag, SHA, run URL, artifacts, and install results.
-4. Keep work on `pre_release` through the rehearsal. After a failure, land the fix
-   and use the next `rcN` for any new upload. After a successful rehearsal, land
-   the final version bump before promoting the release.
+   Verify that the candidate consists of one commit that changes only the binding version in those two files. The standalone Rust crate keeps its own version. Obtain direct approval before committing and pushing the candidate.
+
+3. With separate approval to publish the candidate to TestPyPI, dispatch the workflow on the temporary branch.
+
+   ```sh
+   gh workflow run release.yml --ref release/python-0.1.1rc1 -f target=testpypi
+   ```
+
+   Verify the workflow ref and SHA. The policy checks the versioned branch name, the candidate's parent in `pre_release` history, and the version-only diff before full CI starts. Publication requires all validation jobs, the TestPyPI switch, and approval of the protected deployment.
+
+4. Match all uploaded filenames and SHA-256 digests against the run's `distributions` artifact. Verify installs from the TestPyPI native wheel, pure wheel, and sdist in separate clean environments with dependencies from PyPI. Record the source SHA, candidate SHA, run URL, file matches, and install results.
+5. Delete the temporary local and remote branch after the evidence is recorded and cleanup is authorized. Keep the RC commit out of `pre_release` and `master`. Fix rehearsal defects through a normal PR into `pre_release`, then use the next RC number for another upload. A change to shipped code or package metadata after rehearsal requires evidence for the updated release source.
 
 ## Publish the final Python release
 
