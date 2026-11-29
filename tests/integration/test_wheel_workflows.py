@@ -185,6 +185,9 @@ def test_pypi_publication_requires_a_tag_push():
     assert 'origin/pre_release' in policy
     assert 'origin/master' in policy
     assert 'A TestPyPI tag requires a release-candidate version' in policy
+    assert 'git fetch --no-tags origin "$GITHUB_REF"' in policy
+    assert 'git cat-file -t FETCH_HEAD' in policy
+    assert """git rev-parse 'FETCH_HEAD^{commit}'""" in policy
 
 
 def test_reusable_ci_callers_grant_the_permissions_its_jobs_request():
