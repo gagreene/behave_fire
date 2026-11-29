@@ -4,18 +4,19 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Build only by default. TestPyPI requires an approved testpypi-v* RC tag and environment setup."
+        description: "Build only by default. TestPyPI requires an approved temporary release/python-* RC branch."
         type: choice
         options: [build-only, testpypi]
         default: build-only
   push:
-    tags: ["v*", "testpypi-v*"]
+    tags: ["v*"]
 
 permissions:
   contents: read
 
 jobs:
   validation:
+    needs: release-policy
     # A called workflow cannot exceed its caller's permissions; ci.yml's plan job reads
     # workflow runs, artifacts, and pull requests to decide its tier.
     permissions:
@@ -40,28 +41,21 @@ jobs:
         run: |
           git diff --exit-code
           git diff --cached --exit-code
-          if [[ "$TARGET" == testpypi && "$GITHUB_REF" != refs/tags/testpypi-v* ]]; then
-            echo "A TestPyPI dispatch requires a testpypi-v* RC tag."
-            exit 1
+          if [[ "$TARGET" == testpypi ]]; then
+            python tools/check_release_candidate.py "$GITHUB_REF" "$GITHUB_SHA"
+            exit 0
           fi
-          case "$GITHUB_REF" in
-            refs/tags/testpypi-v*)
-              git merge-base --is-ancestor "$GITHUB_SHA" origin/pre_release
-              prefix=testpypi-v
-              ;;
-            refs/tags/v*)
-              git merge-base --is-ancestor "$GITHUB_SHA" origin/master
-              prefix=v
-              ;;
-            *) exit 0 ;;
-          esac
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            exit 0
+          fi
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master
           # Checkout can replace the local annotated tag with its peeled commit.
           git fetch --no-tags origin "$GITHUB_REF"
           if [[ "$(git cat-file -t FETCH_HEAD)" != tag || "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$GITHUB_SHA" ]]; then
             echo "The release tag must be annotated and point to the workflow commit."
             exit 1
           fi
-          python - "$prefix" <<'PY'
+          python - <<'PY'
           import os
           from pathlib import Path
           import re
@@ -73,19 +67,17 @@ jobs:
 
           manifest = Path("rust/crates/behave-py/Cargo.toml")
           version = python_version(tomllib.loads(manifest.read_text())["package"]["version"])
-          prefix = sys.argv[1]
-          if prefix == "testpypi-v" and not re.fullmatch(r"\d+\.\d+\.\d+rc[1-9]\d*", version):
-              raise SystemExit(f"A TestPyPI tag requires a release-candidate version, got {version}")
+          if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+              raise SystemExit(f"A production tag requires a final version, got {version}")
           tag = os.environ["GITHUB_REF_NAME"]
-          if tag != prefix + version:
-              raise SystemExit(f"Expected tag {prefix}{version}, got {tag}")
+          if tag != f"v{version}":
+              raise SystemExit(f"Expected tag v{version}, got {tag}")
           PY
 
   publish-testpypi:
     if: >-
-      startsWith(github.ref, 'refs/tags/testpypi-v') &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi')) &&
-      vars.TESTPYPI_PUBLISHING_ENABLED == 'true'
+      github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi' &&
+      startsWith(github.ref, 'refs/heads/release/python-') && vars.TESTPYPI_PUBLISHING_ENABLED == 'true'
     needs: [validation, release-policy]
     runs-on: ubuntu-24.04
     environment:

@@ -13,9 +13,9 @@ version requirement in `behave-py`) is a version-only change. No manifest or loc
 change needs new C++ comparison evidence unless it changes the pinned C++ reference.
 A read-only crates.io query on 2026-11-04 returned no existing `behave-fire`
 package. This does not reserve the name or establish ownership. Recheck both
-before the first upload. Python uses `testpypi-v*` for its rehearsal from
-`pre_release` and `v*` for production. Its version and tags are independent of
-the crate's release. [Python release procedure](RELEASING.md)
+before the first upload. Python rehearses on a temporary candidate branch from
+`pre_release` and uses `v*` tags for production. The crate has its own version and
+release tag. [Python release procedure](RELEASING.md)
 
 ## Local artifact verification
 
@@ -45,24 +45,23 @@ counts 0/1/2/4. Its dependency points only at the extracted package. Linux
 link inspection rejects Python and C++ runtime dependencies. These checks
 establish archive independence; they do not prove registry installation.
 
+## Pre-promotion rehearsal
+
+Verify the standalone crate at the exact final `pre_release` SHA before promotion. Use the package and consumer results for the same source from full CI. For a local rehearsal, run the package and dry-run commands above and follow the independent consumer steps in crate-validation.yml against the extracted archive. Where manual dispatch is available, the following owner-authorized run executes the standalone validation without uploading a crate.
+
+```sh
+gh workflow run release-crate.yml --ref pre_release -f publish=false
+```
+
+Record the core version, tested SHA, package checks, and downstream consumer result in the promotion PR. The Python TestPyPI run also executes crate validation through full CI. It provides standalone evidence when the candidate changes only the Python binding version and matching lock entry.
+
 ## First publication
 
-Approve the package name, independent version, release commit, and upload
-separately. Complete crates.io account verification and confirm ownership
-before obtaining a scoped publication credential. Keep credentials out of
-source files, command output, and Git metadata.
+Approve the package name, independent version, released `master` commit, and upload separately. Complete crates.io account verification and confirm ownership before obtaining a scoped publication credential. Keep credentials out of source files, command output, and Git metadata.
 
-The registry's first publication must be bootstrapped before a trusted
-publisher can be registered. Use the approved commit and the checks above;
-upload only after authorization. The implementation does not perform that
-bootstrap. [Rust's trusted publishing announcement](https://blog.rust-lang.org/2025/07/11/crates-io-development-update-2025-07/)
+Bootstrap the first upload from the approved released commit using the explicit `cargo publish --manifest-path rust/Cargo.toml -p behave-fire --locked` command after direct authorization. A first upload establishes the crate before its trusted publisher can be registered. Run the clean registry installation checks below, then obtain separate authorization to create and push the annotated `behave-fire-v0.1.0` tag on the uploaded commit. [Rust trusted publishing announcement](https://blog.rust-lang.org/2025/07/11/crates-io-development-update-2025-07/)
 
-After the first upload, configure the crates.io trusted publisher for
-`gagreene/behave_fire`, workflow `release-crate.yml`, and GitHub environment
-`crates-io`. Protect that environment with the repository's release approval
-policy. No persistent registry token is needed by subsequent workflow runs.
-The official authentication action exchanges the job's OIDC identity for a
-short-lived credential. [Official authentication action](https://github.com/rust-lang/crates-io-auth-action)
+After the first upload, configure the crates.io trusted publisher for `gagreene/behave_fire`, workflow `release-crate.yml`, and GitHub environment `crates-io`. Protect that environment with the repository's release approval policy. Subsequent workflow runs use a short-lived OIDC credential. [Official authentication action](https://github.com/rust-lang/crates-io-auth-action)
 
 ## Subsequent releases
 
