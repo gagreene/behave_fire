@@ -32,7 +32,8 @@ NON_NUMBERS = ["3", b"3", None, True, np.True_, Decimal(3), UserDict(), UserDict
 INVALID_PHYSICAL = COMPLEX_VALUES + CONTAINER_VALUES + NON_NUMBERS
 INVALID_FLAGS = [1, 0, 1., "x", None, [True], (True,), {"a": True}, {}, np.array(True), 0j, 5j, np.complex64(1 + 0j),
                  UserDict(), UserDict({"value": 5j})]
-INVALID_TEXT = [1, 1j, np.complex64(1 + 0j), b"x", None, ["a"], np.array("a"), {"a": 1}, UserDict(), UserDict({"value": 5j})]
+INVALID_TEXT = [1, 1j, np.complex64(1 + 0j), b"x", None, ["a"], np.array("a"), {"a": 1},
+                UserDict(), UserDict({"value": 5j})]
 SETTER_ARGS = (0, .2, 0, 8000, 8000, 0, .1, .05, .05, .02, .02, 0, 2000, 1500, 1500, 0, False)
 SETTER_NAMES = list(SETTER_FIELDS)[:-3]
 
