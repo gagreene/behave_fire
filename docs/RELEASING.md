@@ -90,12 +90,51 @@ Runner labels and setup-python ARM64 support were checked against [GitHub's runn
 ## Owner-only publisher setup
 
 1. Confirm ownership of `behave-fire` on PyPI and TestPyPI, or register the pending project with its correct owner. Project ownership and namespace registration require owner approval.
-2. Create protected GitHub environments `testpypi` and `pypi`, require owner reviewers, disable self-review as appropriate, and restrict `pypi` deployment to approved `v*` tags.
+2. Create protected GitHub environments `testpypi` and `pypi` and require owner
+   reviewers. Disable self-review as appropriate. Restrict `testpypi` deployments
+   to `testpypi-v*` tags and `pypi` deployments to `v*` tags.
 3. Register trusted publishers on each index: GitHub owner `gagreene`, repository `behave_fire`, workflow `release.yml`, and the matching environment (`testpypi` or `pypi`). See [PyPI trusted publisher documentation](https://docs.pypi.org/trusted-publishers/).
 4. After explicit owner authorization, enable only the intended repository variable: `TESTPYPI_PUBLISHING_ENABLED=true` or `PYPI_PUBLISHING_ENABLED=true`. These switches default to disabled when absent and prevent an unconfigured tag from publishing. The protected environment remains the final approval gate.
-5. Use an explicit manual `target=testpypi` dispatch only after its own authorization. A default manual dispatch builds and validates without publishing. Verify uploaded TestPyPI artifacts separately when upload is authorized.
-6. Follow `docs/CONTRIBUTION_PROCEDURES.md`: version-bump PR into `pre_release`, promotion PR into `master`, full Linux/macOS/Windows checks, then an explicitly authorized annotated Python tag on an approved commit reachable from `master`. The workflow checks annotation, ancestry, and exact Python-version spelling. Tag creation and pushing each require permission.
-7. Production publication requires the approved tag, every CI/package/wheel/MSRV gate, the enabled production switch, and protected-environment approval. A release does not wait on C++ comparison evidence, which is produced only when the pinned C++ reference changes. No release can omit a requested certification row without explicit scope approval.
+
+## TestPyPI rehearsal from pre_release
+
+1. Land the RC version on `pre_release` through a version-bump PR. Confirm the
+   intended commit, the version in the bindings manifest, and that the RC version
+   is available on TestPyPI. Review the trusted publisher and `testpypi` environment
+   settings before enabling the TestPyPI switch.
+2. Set `RC_SHA` to the reviewed `pre_release` commit. Obtain separate authorization
+   for creating and pushing the matching annotated tag. For Python `0.1.0rc1` the
+   commands are:
+
+   ```sh
+   git tag -a testpypi-v0.1.0rc1 "$RC_SHA" -m "TestPyPI rehearsal for 0.1.0rc1"
+   git push origin refs/tags/testpypi-v0.1.0rc1
+   ```
+
+   The tag push runs `release.yml` from that commit. The policy checks the
+   annotation, `pre_release` ancestry, and the exact RC version. TestPyPI
+   publication requires full CI, the enabled TestPyPI switch, and approval for
+   the protected `testpypi` deployment. Verify the run's ref and SHA before approval.
+   If the release workflow is registered for manual dispatch, an authorized
+   `target=testpypi` dispatch also requires the matching RC tag.
+3. Download the publishing run's `distributions` artifact. Match the TestPyPI
+   filenames and SHA-256 digests against it. Verify installs from the native
+   wheel, pure wheel, and sdist in separate clean environments, with dependencies
+   obtained from PyPI. Record the tag, SHA, run URL, artifacts, and install results.
+4. Keep work on `pre_release` through the rehearsal. After a failure, land the fix
+   and use the next `rcN` for any new upload. After a successful rehearsal, land
+   the final version bump before promoting the release.
+
+## Publish the final Python release
+
+Follow the [promotion procedure](CONTRIBUTION_PROCEDURES.md#releasing). Verify the
+landed `master` tree and full Linux, macOS, and Windows checks before creating and
+pushing the authorized annotated production tag, for example `v0.1.0`.
+The workflow checks annotation, `master` ancestry, and exact Python-version
+spelling. Production publication requires the approved tag, every CI, package,
+wheel, and MSRV gate, the enabled production switch, and protected deployment
+approval. C++ comparison evidence applies when the pinned C++ reference changes.
+Any change to the requested certification matrix needs explicit scope approval.
 
 Crates.io publication is separate (`release-crate.yml`, independent `behave-fire-vX.Y.Z` tags and core version). Standalone archive validation is a required CI gate and therefore also gates Python release validation. Publishing the crate is not a prerequisite for Python publication: Python source archives bundle both crates and build through their relative path dependency. See [standalone crate verification](CRATES_IO.md) for package, Rust-only consumer, and separately authorized registry steps.
 ## Build backend minimum

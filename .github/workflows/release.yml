@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Build only by default. TestPyPI requires separate owner approval and environment setup."
+        description: "Build only by default. TestPyPI requires an approved testpypi-v* RC tag and environment setup."
         type: choice
         options: [build-only, testpypi]
         default: build-only
   push:
-    tags: ["v*"]
+    tags: ["v*", "testpypi-v*"]
 
 permissions:
   contents: read
@@ -35,17 +35,52 @@ jobs:
           python-version: "3.11"
       - name: Require an authorized release commit and matching binding version
         shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
         run: |
           git diff --exit-code
           git diff --cached --exit-code
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            git merge-base --is-ancestor "$GITHUB_SHA" origin/master
-            python -c 'import os,tomllib; from pathlib import Path; import sys; sys.path.insert(0,"tools"); from build_pure_wheel import python_version; value=tomllib.loads(Path("rust/crates/behave-py/Cargo.toml").read_text())["package"]["version"]; assert os.environ["GITHUB_REF_NAME"] == "v"+python_version(value), (os.environ["GITHUB_REF_NAME"],value)'
-            test "$(git cat-file -t "$GITHUB_REF_NAME")" = tag
+          if [[ "$TARGET" == testpypi && "$GITHUB_REF" != refs/tags/testpypi-v* ]]; then
+            echo "A TestPyPI dispatch requires a testpypi-v* RC tag."
+            exit 1
           fi
+          case "$GITHUB_REF" in
+            refs/tags/testpypi-v*)
+              git merge-base --is-ancestor "$GITHUB_SHA" origin/pre_release
+              prefix=testpypi-v
+              ;;
+            refs/tags/v*)
+              git merge-base --is-ancestor "$GITHUB_SHA" origin/master
+              prefix=v
+              ;;
+            *) exit 0 ;;
+          esac
+          test "$(git cat-file -t "$GITHUB_REF")" = tag
+          python - "$prefix" <<'PY'
+          import os
+          from pathlib import Path
+          import re
+          import sys
+          import tomllib
+
+          sys.path.insert(0, "tools")
+          from build_pure_wheel import python_version
+
+          manifest = Path("rust/crates/behave-py/Cargo.toml")
+          version = python_version(tomllib.loads(manifest.read_text())["package"]["version"])
+          prefix = sys.argv[1]
+          if prefix == "testpypi-v" and not re.fullmatch(r"\d+\.\d+\.\d+rc[1-9]\d*", version):
+              raise SystemExit(f"A TestPyPI tag requires a release-candidate version, got {version}")
+          tag = os.environ["GITHUB_REF_NAME"]
+          if tag != prefix + version:
+              raise SystemExit(f"Expected tag {prefix}{version}, got {tag}")
+          PY
 
   publish-testpypi:
-    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi' && vars.TESTPYPI_PUBLISHING_ENABLED == 'true'
+    if: >-
+      startsWith(github.ref, 'refs/tags/testpypi-v') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi')) &&
+      vars.TESTPYPI_PUBLISHING_ENABLED == 'true'
     needs: [validation, release-policy]
     runs-on: ubuntu-24.04
     environment:
