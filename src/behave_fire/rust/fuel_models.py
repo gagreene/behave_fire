@@ -39,6 +39,13 @@ class FuelModels(_NativeState):
         """
         return self.fuel_models_[fuel_model_number]
 
+    def __getstate__(self):
+        """Export the versioned envelope with the current registry schema marker.
+
+        :return: The native state envelope plus ``registry_schema``, so restoration migrates only legacy state.
+        """
+        return {**super().__getstate__(), 'registry_schema': 2}
+
     def __init__(self):
         """Execute the explicit native operation.
 
@@ -49,13 +56,15 @@ class FuelModels(_NativeState):
         self._initialize_standard_fuel_models()
 
     def __setstate__(self, state):
-        """Restore a pickled registry, converting legacy zero-dimensional physical values to floats.
+        """Restore a pickled or copied registry, converting only legacy zero-dimensional physical values.
 
-        :param state: Versioned value-only snapshot produced by this implementation.
+        :param state: Versioned value-only snapshot; legacy snapshots have no ``registry_schema``.
         :return: None.
         """
-        if isinstance(state, dict) and isinstance(state.get('values'), dict):
-            _migrate_legacy_records(state['values'].get('fuel_models_'))
+        if isinstance(state, dict) and isinstance(state.get('values'), dict) and state.get('registry_schema', 1) < 2:
+            values = dict(state['values'])
+            values['fuel_models_'] = _migrate_legacy_records(values.get('fuel_models_'))
+            state = {**state, 'values': values}
         super().__setstate__(state)
 
     def _initialize_standard_fuel_models(self):

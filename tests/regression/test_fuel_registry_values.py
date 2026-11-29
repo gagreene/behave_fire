@@ -1,6 +1,8 @@
 """A fuel registry holds scalar values on every backend: reals, booleans for flags, and strings for text."""
 
+import copy
 import pickle
+import warnings
 from collections import UserDict
 from decimal import Decimal
 from fractions import Fraction
@@ -54,6 +56,20 @@ def _legacy(registry):
     for field in PHYSICAL_FIELDS:
         registry.fuel_models_[256][field] = np.array(float(registry.fuel_models_[256][field]))
     return registry
+
+
+def _pickle_as_the_pre_release_did(monkeypatch):
+    """Make pickles omit the schema marker, as those written before the scalar-only rule did."""
+    from behave_fire.rust.fuel_models import FuelModels as RustFuelModels
+    for registry_class in (PythonFuelModels, RustFuelModels):
+        current = registry_class.__getstate__
+
+        def legacy_state(self, current=current):
+            state = current(self)
+            state.pop("_registry_schema", None)
+            state.pop("registry_schema", None)
+            return state
+        monkeypatch.setattr(registry_class, "__getstate__", legacy_state)
 
 
 def _registry_class(registry_class):
@@ -194,7 +210,8 @@ def test_setters_store_a_fraction_as_the_same_float(registry_class):
 
 
 @pytest.mark.parametrize("registry_class", REGISTRY_CLASSES)
-def test_a_restored_legacy_registry_holds_floats_and_fresh_arrays_stay_rejected(registry_class):
+def test_a_restored_legacy_registry_holds_floats_and_fresh_arrays_stay_rejected(registry_class, monkeypatch):
+    _pickle_as_the_pre_release_did(monkeypatch)
     registry_class = _registry_class(registry_class)
     registry = registry_class()
     assert registry.set_custom_fuel_model(256, "ZZ1", "custom", 3., 0, *SETTER_ARGS[1:])
@@ -210,7 +227,8 @@ def test_a_restored_legacy_registry_holds_floats_and_fresh_arrays_stay_rejected(
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
-def test_a_restored_legacy_registry_runs_surface_and_the_run_snapshot_is_migrated(backend):
+def test_a_restored_legacy_registry_runs_surface_and_the_run_snapshot_is_migrated(backend, monkeypatch):
+    _pickle_as_the_pre_release_did(monkeypatch)
     registry = _registry_with_model_256()
     expected = BehaveRun(registry, backend=backend).do_surface_run(**_cell())["spread_rate"]
     registry = pickle.loads(pickle.dumps(_legacy(registry)))
@@ -224,6 +242,34 @@ def test_a_restored_legacy_registry_runs_surface_and_the_run_snapshot_is_migrate
             restored = pickle.loads(pickle.dumps(model))
             record = restored._registry_snapshot.to_python().fuel_models_[256]
             assert all(type(record[field]) is float for field in PHYSICAL_FIELDS)
+
+
+@pytest.mark.parametrize("registry_class", REGISTRY_CLASSES)
+@pytest.mark.parametrize("copier", [copy.copy, copy.deepcopy, lambda value: pickle.loads(pickle.dumps(value))],
+                         ids=["copy", "deepcopy", "pickle"])
+def test_copying_a_current_registry_neither_migrates_nor_changes_the_source(registry_class, copier):
+    registry = _registry_class(registry_class)()
+    registry.fuel_models_[1]["fuel_bed_depth"] = np.array(12.)
+    duplicate = copier(registry)
+    for candidate in (registry, duplicate):
+        assert type(candidate.fuel_models_[1]["fuel_bed_depth"]) is np.ndarray
+        with pytest.raises(TypeError, match="Fuel model 1 field fuel_bed_depth: "):
+            candidate.get_fuelbed_depth(1)
+
+
+@pytest.mark.parametrize("registry_class", REGISTRY_CLASSES)
+def test_migration_converts_only_plain_zero_dimensional_arrays(registry_class, monkeypatch):
+    _pickle_as_the_pre_release_did(monkeypatch)
+    registry_class = _registry_class(registry_class)
+    registry = registry_class()
+    assert registry.set_custom_fuel_model(256, "ZZ1", "custom", 3., 0, *SETTER_ARGS[1:])
+    registry.fuel_models_[256]["fuel_bed_depth"] = np.ma.array(12., mask=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        restored = pickle.loads(pickle.dumps(registry))
+    assert isinstance(restored.fuel_models_[256]["fuel_bed_depth"], np.ma.MaskedArray)
+    with pytest.raises(TypeError, match="Fuel model 256 field fuel_bed_depth: "):
+        restored.get_fuelbed_depth(256)
 
 
 def test_complex_calculation_inputs_are_not_registry_data():

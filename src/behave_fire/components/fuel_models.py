@@ -47,20 +47,25 @@ def _migrate_legacy_records(records):
     """Convert zero-dimensional real arrays in physical fields of restored records to Python floats.
 
     Registries saved before the scalar-only rule stored the unit-converted physical fields of a custom model as
-    zero-dimensional arrays. Only restoration uses this; values assigned to a live registry stay strict.
+    plain zero-dimensional arrays. Only restoration of a legacy state uses this; values assigned to a live
+    registry stay strict, and masked arrays and other subclasses are left for validation to reject. The given
+    mapping and its records are never modified, because a shallow copy can share them.
 
-    :param records: Restored ``fuel_models_`` mapping; records are updated in place.
-    :return: None.
+    :param records: Restored ``fuel_models_`` mapping from a legacy state.
+    :return: A mapping with the legacy values converted; the input unchanged when it is not a mapping.
     """
     if not isinstance(records, dict):
-        return
-    for record in records.values():
-        if not isinstance(record, dict):
-            continue
-        for name in _REGISTRY_NUMBER_FIELDS:
-            value = record.get(name)
-            if isinstance(value, np.ndarray) and value.ndim == 0 and value.dtype.kind in 'fiu':
-                record[name] = float(value)
+        return records
+    migrated = {}
+    for number, record in records.items():
+        if isinstance(record, dict):
+            record = dict(record)
+            for name in _REGISTRY_NUMBER_FIELDS:
+                value = record.get(name)
+                if type(value) is np.ndarray and value.ndim == 0 and value.dtype.kind in 'fiu':
+                    record[name] = float(value)
+        migrated[number] = record
+    return migrated
 
 
 def _validate_record(number, record):
@@ -118,18 +123,27 @@ class FuelModels:
     def __getitem__(self, fuel_model_number):
         return self.fuel_models_[fuel_model_number]
 
+    def __getstate__(self):
+        """Capture the instance attributes with the current registry schema marker.
+
+        :return: Instance attributes plus ``_registry_schema``, so restoration migrates only legacy state.
+        """
+        return {**self.__dict__, '_registry_schema': 2}
+
     def __init__(self):
         self.fuel_models_ = {}
         self._initialize_standard_fuel_models()
 
     # ------------------------------------------------------------------
     def __setstate__(self, state):
-        """Restore a pickled registry, converting legacy zero-dimensional physical values to floats.
+        """Restore a pickled or copied registry, converting only legacy zero-dimensional physical values.
 
-        :param state: Instance attributes captured at pickling time.
+        :param state: Instance attributes captured at pickling time; legacy state has no schema marker.
         :return: None.
         """
-        _migrate_legacy_records(state.get('fuel_models_'))
+        state = dict(state)
+        if state.pop('_registry_schema', 1) < 2:
+            state['fuel_models_'] = _migrate_legacy_records(state.get('fuel_models_'))
         self.__dict__.update(state)
 
     def _initialize_standard_fuel_models(self):
