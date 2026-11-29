@@ -19,12 +19,32 @@ Usage
 import numpy as np
 
 try:
-    from .fuel_models import FuelModels
+    from .fuel_models import FuelModels, _validate_record
 except ImportError:
-    from fuel_models import FuelModels
+    from fuel_models import FuelModels, _validate_record
 
 # Maximum fuel model number supported in the lookup table.
-_MAX_FM = 260
+_MAX_FM = 256
+
+# An object array is rejected on every backend, even when every element is an integer.
+_OBJECT_ID_MESSAGE = ('Fuel identifier arrays must have a numeric dtype, not object; validate the identifiers and '
+                     'convert them to an integer or float dtype first.')
+
+
+def _fuel_model_indices(value, rows=_MAX_FM + 1):
+    """Map fuel identifiers outside the supported table to undefined row zero.
+
+    :param value: Fuel identifier scalar or array, including nonfinite real values.
+    :param rows: Actual lookup row count, including the undefined row.
+    :return: Int32 indices without narrowing invalid real identifiers first.
+    """
+    data = np.asarray(value)
+    if data.dtype == object:
+        raise TypeError(_OBJECT_ID_MESSAGE)
+    if data.dtype.kind not in 'biuf':
+        data = np.asarray(value, dtype=np.int32)
+    valid = (data >= 1) & (data <= min(_MAX_FM, rows - 1))
+    return np.asarray(np.where(valid, data, 0), dtype=np.int32)
 
 
 def build_fuel_lookup_arrays(fuel_models: FuelModels) -> dict:
@@ -71,6 +91,8 @@ def build_fuel_lookup_arrays(fuel_models: FuelModels) -> dict:
     is_defined = np.zeros(_MAX_FM + 1, dtype=bool)
 
     fm_dict = fuel_models.fuel_models_
+    for number, record in fm_dict.items():
+        _validate_record(number, record)
 
     for n in range(1, _MAX_FM + 1):
         m = fm_dict.get(n)
