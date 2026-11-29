@@ -60,8 +60,14 @@ def _legacy(registry):
 
 def _pickle_as_the_pre_release_did(monkeypatch):
     """Make pickles omit the schema marker, as those written before the scalar-only rule did."""
-    from behave_fire.rust.fuel_models import FuelModels as RustFuelModels
-    for registry_class in (PythonFuelModels, RustFuelModels):
+    registry_classes = [PythonFuelModels]
+    try:
+        from behave_fire.rust.fuel_models import FuelModels as RustFuelModels
+    except ImportError:  # the extension is absent in the Python-only run
+        pass
+    else:
+        registry_classes.append(RustFuelModels)
+    for registry_class in registry_classes:
         current = registry_class.__getstate__
 
         def legacy_state(self, current=current):
