@@ -83,9 +83,10 @@ def test_nonfinite_float_identifiers_select_the_undefined_row(backend, value):
 
 @pytest.mark.parametrize("backend", BACKENDS)
 def test_the_crown_input_helper_rejects_object_arrays_and_keeps_numeric_ones(backend):
-    from behave_fire.components import crown as python_crown
-    from behave_fire.rust import crown as rust_crown
-    helper = python_crown if backend == "python" else rust_crown
+    if backend == "python":
+        from behave_fire.components import crown as helper
+    else:
+        from behave_fire.rust import crown as helper
     for grid in (np.array([256.5], dtype=object), np.array([124], dtype=object), [Decimal(124)]):
         with pytest.raises(TypeError):
             helper.coerce_crown_fire_inputs(grid, 0., 0., 0.)
