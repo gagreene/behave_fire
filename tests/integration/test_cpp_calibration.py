@@ -230,7 +230,7 @@ def test_crlf_manifests_hash_like_lf(tmp_path):
     ('rust/crates/behave-fire/Cargo.toml', 'version = "<core>"\n', 'version = "01.2.3"\n'),
     ('rust/crates/behave-fire/Cargo.toml', 'version = "<core>"\n', 'version = "1.2.3-rc..1"\n'),
     ('rust/crates/behave-fire/Cargo.toml', 'version = "<core>"\n', 'version = "1.2.3-01"\n'),
-    ('rust/crates/behave-py/Cargo.toml', 'version = "<py>"', 'version = "0.1.0-rc.01"'),
+    ('rust/crates/behave-py/Cargo.toml', 'version = "<py>"\n', 'version = "0.1.0-rc.01"\n'),
     ('rust/Cargo.lock', 'name = "behave-py"\nversion = "<py>"', 'name = "behave-py"\nversion = "1.2.3+"'),
     ('rust/crates/behave-py/Cargo.toml', 'path = "../behave-fire", version = "<core>" }', 'path = "../behave-fire" }'),
     ('rust/crates/behave-py/Cargo.toml', 'path = "../behave-fire"', 'path = "../behave-fire-copy"'),
