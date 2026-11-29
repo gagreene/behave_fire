@@ -52,7 +52,7 @@ def _flatten(operation, operands):
             index = _fuel_model_indices(grid, len(lookup['depth']))
             shape = grid.shape
         else:
-            shape = (_shape_of(arguments.pop('S')) if 'S' in arguments
+            shape = ((_shape_of(arguments.pop('S')) or (1,)) if 'S' in arguments
                      else np.atleast_1d(arguments['fuel_model_grid']).shape)
             arguments.pop('fuel_model_grid', None)
             index = 10

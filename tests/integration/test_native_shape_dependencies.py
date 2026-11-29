@@ -20,6 +20,20 @@ def test_crown_ratio_fields_allow_independent_shapes():
         np.testing.assert_allclose(actual[key],expected[key])
 
 
+def test_crown_surface_fire_with_scalar_shape_returns_one_cell():
+    from behave_fire.components import crown as reference
+    from behave_fire.components.fuel_models import FuelModels
+    from behave_fire.components.fuel_models_array import build_fuel_lookup_arrays
+    from behave_fire.rust import crown
+
+    arguments = (build_fuel_lookup_arrays(FuelModels()), (), .06, .07, .08, .6, .9, 10., 6, 0.,
+                 "RelativeToUpslope", 0., 0., 25.)
+    expected = reference.calculate_crown_surface_fire(*arguments)
+    actual = crown.calculate_crown_surface_fire(*arguments)
+    assert actual["crown_fire_spread_rate"].shape == expected["crown_fire_spread_rate"].shape == (1,)
+    np.testing.assert_allclose(actual["crown_fire_spread_rate"], expected["crown_fire_spread_rate"])
+
+
 def test_crowning_surface_fire_spread_rate_honors_an_explicit_shape():
     from behave_fire.components import crown as reference
     from behave_fire.components import fuel_models_array

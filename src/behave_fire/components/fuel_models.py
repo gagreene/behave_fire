@@ -12,7 +12,10 @@ Metric model moisture-of-extinction percentages are stored as fractions here.
   - is_dynamic, is_reserved, is_defined : bool
 """
 
+import copy
 import numbers
+from collections import UserDict
+from collections.abc import Mapping
 
 import numpy as np
 
@@ -54,18 +57,38 @@ def _migrate_legacy_records(records):
     :param records: Restored ``fuel_models_`` mapping from a legacy state.
     :return: A mapping with the legacy values converted; the input unchanged when it is not a mapping.
     """
-    if not isinstance(records, dict):
+    if not isinstance(records, Mapping):
         return records
-    migrated = {}
+    updates = {}
+    by_identity = {}
     for number, record in records.items():
-        if isinstance(record, dict):
-            record = dict(record)
+        if not isinstance(record, Mapping):
+            continue
+        key = id(record)
+        if key not in by_identity:
+            converted = {}
             for name in _REGISTRY_NUMBER_FIELDS:
                 value = record.get(name)
                 if type(value) is np.ndarray and value.ndim == 0 and value.dtype.kind in 'fiu':
-                    record[name] = float(value)
-        migrated[number] = record
-    return migrated
+                    converted[name] = float(value)
+            by_identity[key] = _updated_mapping(record, converted)
+        if by_identity[key] is not record:
+            updates[number] = by_identity[key]
+    return _updated_mapping(records, updates)
+
+
+def _updated_mapping(mapping, updates):
+    """Apply legacy field updates to a new mapping when needed.
+
+    :param mapping: Original registry or record mapping.
+    :param updates: Entries to replace.
+    :return: Original mapping for no updates, or a separate updated mapping.
+    """
+    if not updates:
+        return mapping
+    result = copy.copy(mapping) if isinstance(mapping, (dict, UserDict)) else dict(mapping)
+    result.update(updates)
+    return result
 
 
 def _validate_record(number, record):
@@ -124,11 +147,11 @@ class FuelModels:
         return self.fuel_models_[fuel_model_number]
 
     def __getstate__(self):
-        """Capture the instance attributes with the current registry schema marker.
+        """Capture Python's default instance and slot state with a registry schema version.
 
-        :return: Instance attributes plus ``_registry_schema``, so restoration migrates only legacy state.
+        :return: Registry schema version and default object state.
         """
-        return {**self.__dict__, '_registry_schema': 2}
+        return 2, object.__getstate__(self)
 
     def __init__(self):
         self.fuel_models_ = {}
@@ -138,13 +161,23 @@ class FuelModels:
     def __setstate__(self, state):
         """Restore a pickled or copied registry, converting only legacy zero-dimensional physical values.
 
-        :param state: Instance attributes captured at pickling time; legacy state has no schema marker.
+        :param state: Versioned registry snapshot or legacy default object state.
         :return: None.
         """
-        state = dict(state)
-        if state.pop('_registry_schema', 1) < 2:
-            state['fuel_models_'] = _migrate_legacy_records(state.get('fuel_models_'))
-        self.__dict__.update(state)
+        legacy = not (isinstance(state, tuple) and type(state[0]) is int)
+        if not legacy:
+            version, state = state
+            if version != 2:
+                raise ValueError('Unsupported Python fuel registry state version')
+        attributes, slots = state if isinstance(state, tuple) else (state, {})
+        if legacy and 'fuel_models_' in slots:
+            slots = {**slots, 'fuel_models_': _migrate_legacy_records(slots['fuel_models_'])}
+        elif legacy and attributes and 'fuel_models_' in attributes:
+            attributes = {**attributes, 'fuel_models_': _migrate_legacy_records(attributes['fuel_models_'])}
+        if attributes:
+            self.__dict__.update(attributes)
+        for name, value in slots.items():
+            setattr(self, name, value)
 
     def _initialize_standard_fuel_models(self):
         """

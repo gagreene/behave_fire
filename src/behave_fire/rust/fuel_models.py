@@ -129,7 +129,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('dead_100h', 0.0)
         if loading_units is not None:
-            return LoadingUnits.fromBaseUnits(val, loading_units)
+            return LoadingUnits.fromBaseUnits(float(val), loading_units)
         return val
 
     def get_fuel_load_live_herbaceous(self, fuel_model_number, loading_units=None):
@@ -145,7 +145,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('live_herb', 0.0)
         if loading_units is not None:
-            return LoadingUnits.fromBaseUnits(val, loading_units)
+            return LoadingUnits.fromBaseUnits(float(val), loading_units)
         return val
 
     def get_fuel_load_live_woody(self, fuel_model_number, loading_units=None):
@@ -161,7 +161,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('live_woody', 0.0)
         if loading_units is not None:
-            return LoadingUnits.fromBaseUnits(val, loading_units)
+            return LoadingUnits.fromBaseUnits(float(val), loading_units)
         return val
 
     def get_fuel_load_one_hour(self, fuel_model_number, loading_units=None):
@@ -177,7 +177,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('dead_1h', 0.0)
         if loading_units is not None:
-            return LoadingUnits.fromBaseUnits(val, loading_units)
+            return LoadingUnits.fromBaseUnits(float(val), loading_units)
         return val
 
     def get_fuel_load_ten_hour(self, fuel_model_number, loading_units=None):
@@ -193,7 +193,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('dead_10h', 0.0)
         if loading_units is not None:
-            return LoadingUnits.fromBaseUnits(val, loading_units)
+            return LoadingUnits.fromBaseUnits(float(val), loading_units)
         return val
 
     def get_fuel_model(self, fuel_model_number):
@@ -226,7 +226,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('fuel_bed_depth', 0.0)
         if length_units is not None:
-            return LengthUnits.fromBaseUnits(val, length_units)
+            return LengthUnits.fromBaseUnits(float(val), length_units)
         return val
 
     def get_heat_of_combustion_dead(self, fuel_model_number, heat_units=None):
@@ -242,7 +242,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('heat_of_combustion_dead', 0.0)
         if heat_units is not None:
-            return HeatOfCombustionUnits.fromBaseUnits(val, heat_units)
+            return HeatOfCombustionUnits.fromBaseUnits(float(val), heat_units)
         return val
 
     def get_heat_of_combustion_live(self, fuel_model_number, heat_units=None):
@@ -258,7 +258,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('heat_of_combustion_live', 0.0)
         if heat_units is not None:
-            return HeatOfCombustionUnits.fromBaseUnits(val, heat_units)
+            return HeatOfCombustionUnits.fromBaseUnits(float(val), heat_units)
         return val
 
     def get_is_dynamic(self, fuel_model_number):
@@ -283,7 +283,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('moisture_of_extinction_dead', 0.0)
         if moisture_units is not None:
-            return FractionUnits.fromBaseUnits(val, moisture_units)
+            return FractionUnits.fromBaseUnits(float(val), moisture_units)
         return val
 
     def get_savr_live_herbaceous(self, fuel_model_number, savr_units=None):
@@ -299,7 +299,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('savr_live_herb', 0.0)
         if savr_units is not None:
-            return SurfaceAreaToVolumeUnits.fromBaseUnits(val, savr_units)
+            return SurfaceAreaToVolumeUnits.fromBaseUnits(float(val), savr_units)
         return val
 
     def get_savr_live_woody(self, fuel_model_number, savr_units=None):
@@ -315,7 +315,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('savr_live_woody', 0.0)
         if savr_units is not None:
-            return SurfaceAreaToVolumeUnits.fromBaseUnits(val, savr_units)
+            return SurfaceAreaToVolumeUnits.fromBaseUnits(float(val), savr_units)
         return val
 
     def get_savr_one_hour(self, fuel_model_number, savr_units=None):
@@ -331,7 +331,7 @@ class FuelModels(_NativeState):
             return 0.0
         val = m.get('savr_1h', 0.0)
         if savr_units is not None:
-            return SurfaceAreaToVolumeUnits.fromBaseUnits(val, savr_units)
+            return SurfaceAreaToVolumeUnits.fromBaseUnits(float(val), savr_units)
         return val
 
     def is_all_fuel_load_zero(self, fuel_model_number):

@@ -31,12 +31,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The native `calculate_crowning_surface_fire_spread_rate` honors an explicit `S` (a tuple, an
   integer, or `np.int64`; a boolean dimension raises `TypeError` as in NumPy) so its output has the
   shape the Python reference returns, and the unused bed depth no longer adds an axis.
-  `calculate_crown_surface_fire` accepts an integer `S` as well.- Keep generated example data (src/examples/data and src/examples/results) out of the
+  `calculate_crown_surface_fire` accepts an integer `S` and returns one cell for a scalar shape.
+- Preserve attributes and slots on restored Python fuel registries and shared records during legacy
+  migration. Rust's unit-converting registry getters accept the same real scalar types as its setters.
+- Keep generated example data (src/examples/data and src/examples/results) out of the
   source distribution, and make the Rust-only consumer check fail when Python is installed
   (a negated command does not trip set -e).
 - Fix two Python/Rust parity defects found in review. The native Surface rate vector keeps the
   shape of the wind inputs for `y_component`, which does not depend on `slope_phi`, and an unused
-  `user_waf` no longer joins the native broadcast outside `UserInput` mode.- Add machine-checked local C++ comparison receipts (`tools/cpp_receipt.py`) for use when the
+  `user_waf` no longer joins the native broadcast outside `UserInput` mode.
+- Add machine-checked local C++ comparison receipts (`tools/cpp_receipt.py`) for use when the
   pinned upstream C++ reference changes. A receipt binds one platform's full local comparison
   to the tested commit, sources, fixture inventory, extension, toolchains, and host;
   verification reads the archived reports and re-applies the Surface caps and exact rules.

@@ -9273,7 +9273,7 @@
       "src/behave_fire/components/crown.py": "bc66757af626449f10b0dea677f37706426f2aab367206ba103ebcc702ee473c",
       "src/behave_fire/components/fine_dead_fuel_moisture_tool.py": "de7bf4297525d929e627e7f317f0ae0410829e35185f2023592588b6c14fd18e",
       "src/behave_fire/components/fire_size.py": "49dc5a69e918f6b8724d0cc486b38cba59d81819f4117824570a1de0323e63c2",
-      "src/behave_fire/components/fuel_models.py": "a1a95f5dc0d24a6ffdd2a5f7c0ccc430c8d97c374ede81ff413473db77df37a3",
+      "src/behave_fire/components/fuel_models.py": "d910e6b8305c5143e7626c8d53c243a0d43f54d1eb2477071df7f12af3a2ef2a",
       "src/behave_fire/components/fuel_models_array.py": "83fd7c7eb5ac2ef544cad1d2fdf36ba01c429f332f01bf10109a4e55944b614e",
       "src/behave_fire/components/ignite.py": "fa69ffcd34bebf80a5ed613adab1379828b37e41b5b70eba70532979b5991ec8",
       "src/behave_fire/components/mortality.py": "f8a661269ad7d78ec40b98b0ecb5baeb95234a3642e7764961206d9157369937",

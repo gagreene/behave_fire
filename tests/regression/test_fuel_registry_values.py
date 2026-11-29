@@ -3,7 +3,7 @@
 import copy
 import pickle
 import warnings
-from collections import UserDict
+from collections import OrderedDict, UserDict
 from decimal import Decimal
 from fractions import Fraction
 
@@ -43,6 +43,14 @@ SETTER_ARGS = (0, .2, 0, 8000, 8000, 0, .1, .05, .05, .02, .02, 0, 2000, 1500, 1
 SETTER_NAMES = list(SETTER_FIELDS)[:-3]
 
 
+class SlottedFuelModels(PythonFuelModels):
+    __slots__ = ("label",)
+
+
+class SlotBackedRegistry(SlottedFuelModels):
+    __slots__ = ("fuel_models_",)
+
+
 def _cell():
     return dict(fuel_model_grid=np.array([[256]]), m1h=np.array([[.06]]), m10h=np.array([[.07]]),
                 m100h=np.array([[.08]]), mlh=np.array([[.6]]), mlw=np.array([[.9]]), wind_speed=np.array([[10.]]),
@@ -60,22 +68,15 @@ def _legacy(registry):
 
 def _pickle_as_the_pre_release_did(monkeypatch):
     """Make pickles omit the schema marker, as those written before the scalar-only rule did."""
-    registry_classes = [PythonFuelModels]
+    monkeypatch.setattr(PythonFuelModels, "__getstate__", object.__getstate__)
     try:
         from behave_fire.rust.fuel_models import FuelModels as RustFuelModels
     except ImportError:  # the extension is absent in the Python-only run
-        pass
+        return
     else:
-        registry_classes.append(RustFuelModels)
-    for registry_class in registry_classes:
-        current = registry_class.__getstate__
+        from behave_fire.rust._serialization import NativeState
 
-        def legacy_state(self, current=current):
-            state = current(self)
-            state.pop("_registry_schema", None)
-            state.pop("registry_schema", None)
-            return state
-        monkeypatch.setattr(registry_class, "__getstate__", legacy_state)
+    monkeypatch.setattr(RustFuelModels, "__getstate__", NativeState.__getstate__)
 
 
 def _registry_class(registry_class):
@@ -276,6 +277,60 @@ def test_migration_converts_only_plain_zero_dimensional_arrays(registry_class, m
     assert isinstance(restored.fuel_models_[256]["fuel_bed_depth"], np.ma.MaskedArray)
     with pytest.raises(TypeError, match="Fuel model 256 field fuel_bed_depth: "):
         restored.get_fuelbed_depth(256)
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_python_registry_restoration_preserves_subclass_state(legacy, monkeypatch):
+    registry = SlottedFuelModels()
+    registry.label = "saved label"
+    registry._registry_schema = "instance attribute"
+    if legacy:
+        _pickle_as_the_pre_release_did(monkeypatch)
+    for restored in (copy.copy(registry), copy.deepcopy(registry), pickle.loads(pickle.dumps(registry))):
+        assert restored.label == registry.label
+        assert restored._registry_schema == registry._registry_schema
+
+
+def test_legacy_migration_uses_the_registry_saved_in_a_slot(monkeypatch):
+    _pickle_as_the_pre_release_did(monkeypatch)
+    registry = SlotBackedRegistry()
+    registry.label = "saved label"
+    registry.fuel_models_[1]["fuel_bed_depth"] = np.array(1.5)
+    restored = pickle.loads(pickle.dumps(registry))
+    assert restored.label == registry.label
+    assert restored.get_fuelbed_depth(1) == 1.5
+    assert type(restored.fuel_models_[1]["fuel_bed_depth"]) is float
+    assert type(registry.fuel_models_[1]["fuel_bed_depth"]) is np.ndarray
+
+
+@pytest.mark.parametrize("registry_class", REGISTRY_CLASSES)
+@pytest.mark.parametrize("mapping_type", [OrderedDict, UserDict])
+def test_legacy_migration_preserves_mapping_types_and_shared_records(registry_class, mapping_type, monkeypatch):
+    _pickle_as_the_pre_release_did(monkeypatch)
+    registry = _registry_class(registry_class)()
+    registry.fuel_models_ = mapping_type(registry.fuel_models_)
+    record = mapping_type(registry.fuel_models_[1], fuel_bed_depth=np.array(1.5))
+    registry.fuel_models_[1] = registry.fuel_models_[2] = record
+    migrated = copy.copy(registry)
+    assert isinstance(migrated.fuel_models_, mapping_type)
+    assert isinstance(migrated.get(1), mapping_type)
+    assert migrated.get(1) is migrated.get(2)
+    assert migrated.get(1) is not record
+    assert migrated.get_fuelbed_depth(1) == 1.5
+    assert type(record["fuel_bed_depth"]) is np.ndarray
+    assert migrated.get(3) is registry.get(3)
+
+
+@pytest.mark.rust
+@pytest.mark.parametrize("field,getter", [(field, "get_" + getter) for field, getter in zip(PHYSICAL_FIELDS, (
+    "fuelbed_depth", "moisture_of_extinction_dead", "heat_of_combustion_dead", "heat_of_combustion_live",
+    "fuel_load_one_hour", "fuel_load_ten_hour", "fuel_load_hundred_hour", "fuel_load_live_herbaceous",
+    "fuel_load_live_woody", "savr_one_hour", "savr_live_herbaceous", "savr_live_woody"), strict=True)])
+def test_rust_unit_getters_accept_valid_real_scalars(field, getter):
+    python, rust = PythonFuelModels(), _registry_class("rust")()
+    python[1][field] = rust[1][field] = Fraction(3, 2)
+    assert getattr(rust, getter)(1) is rust[1][field]
+    np.testing.assert_allclose(getattr(rust, getter)(1, 1), getattr(python, getter)(1, 1))
 
 
 def test_complex_calculation_inputs_are_not_registry_data():
