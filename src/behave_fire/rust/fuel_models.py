@@ -12,7 +12,7 @@ Metric model moisture-of-extinction percentages are stored as fractions here.
 """
 import copy
 
-from ..components.fuel_models import _validate_record, _validate_registry_value
+from ..components.fuel_models import _migrate_legacy_records, _validate_record, _validate_registry_value
 from ._bridge import _native
 from ._serialization import NativeState as _NativeState
 from .behave_units import FractionUnits, HeatOfCombustionUnits, LengthUnits, LoadingUnits, SurfaceAreaToVolumeUnits
@@ -47,6 +47,16 @@ class FuelModels(_NativeState):
         """
         self.fuel_models_ = {}
         self._initialize_standard_fuel_models()
+
+    def __setstate__(self, state):
+        """Restore a pickled registry, converting legacy zero-dimensional physical values to floats.
+
+        :param state: Versioned value-only snapshot produced by this implementation.
+        :return: None.
+        """
+        if isinstance(state, dict) and isinstance(state.get('values'), dict):
+            _migrate_legacy_records(state['values'].get('fuel_models_'))
+        super().__setstate__(state)
 
     def _initialize_standard_fuel_models(self):
         """Execute the explicit native operation.
@@ -425,6 +435,13 @@ class FuelModels(_NativeState):
                 ('savr_live_woody', savr_live_woody), ('is_dynamic', is_dynamic), ('code', code),
                 ('name', name)):
             _validate_registry_value(fuel_model_number, field, value)
+        # Accepted physical scalars (an int, a Fraction, a NumPy real) become floats before unit conversion.
+        (fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+         fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+         fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody) = (float(value) for value in (
+             fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+             fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+             fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody))
         fuel_bed_depth = LengthUnits.toBaseUnits(fuel_bed_depth, length_units)
         moisture_of_extinction_dead = FractionUnits.toBaseUnits(moisture_of_extinction_dead, moisture_units)
         heat_of_combustion_dead = HeatOfCombustionUnits.toBaseUnits(heat_of_combustion_dead, heat_of_combustion_units)

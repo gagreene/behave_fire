@@ -43,6 +43,26 @@ _REGISTRY_FLAG_FIELDS = ('is_dynamic', 'is_defined', 'is_reserved')
 _REGISTRY_VALUE_FIELDS = _REGISTRY_TEXT_FIELDS + _REGISTRY_NUMBER_FIELDS + _REGISTRY_FLAG_FIELDS
 
 
+def _migrate_legacy_records(records):
+    """Convert zero-dimensional real arrays in physical fields of restored records to Python floats.
+
+    Registries saved before the scalar-only rule stored the unit-converted physical fields of a custom model as
+    zero-dimensional arrays. Only restoration uses this; values assigned to a live registry stay strict.
+
+    :param records: Restored ``fuel_models_`` mapping; records are updated in place.
+    :return: None.
+    """
+    if not isinstance(records, dict):
+        return
+    for record in records.values():
+        if not isinstance(record, dict):
+            continue
+        for name in _REGISTRY_NUMBER_FIELDS:
+            value = record.get(name)
+            if isinstance(value, np.ndarray) and value.ndim == 0 and value.dtype.kind in 'fiu':
+                record[name] = float(value)
+
+
 def _validate_record(number, record):
     """Check every registry field of one stored record before any lookup, conversion, or truth test.
 
@@ -75,7 +95,8 @@ def _validate_registry_value(number, name, value):
     elif name in _REGISTRY_FLAG_FIELDS:
         valid, expected = isinstance(value, (bool, np.bool_)), 'a boolean'
     else:
-        valid = isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
+        valid = (isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
+                 and getattr(getattr(value, 'dtype', None), 'kind', None) != 'm')
         expected = 'a real number'
     if valid:
         return
@@ -102,6 +123,15 @@ class FuelModels:
         self._initialize_standard_fuel_models()
 
     # ------------------------------------------------------------------
+    def __setstate__(self, state):
+        """Restore a pickled registry, converting legacy zero-dimensional physical values to floats.
+
+        :param state: Instance attributes captured at pickling time.
+        :return: None.
+        """
+        _migrate_legacy_records(state.get('fuel_models_'))
+        self.__dict__.update(state)
+
     def _initialize_standard_fuel_models(self):
         """
         Populate standard fuel records with upstream units and fractional moisture.
@@ -852,6 +882,14 @@ class FuelModels:
                 ('savr_live_woody', savr_live_woody), ('is_dynamic', is_dynamic), ('code', code),
                 ('name', name)):
             _validate_registry_value(fuel_model_number, field, value)
+
+        # Accepted physical scalars (an int, a Fraction, a NumPy real) become floats before unit conversion.
+        (fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+         fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+         fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody) = (float(value) for value in (
+             fuel_bed_depth, moisture_of_extinction_dead, heat_of_combustion_dead, heat_of_combustion_live,
+             fuel_load_one_hour, fuel_load_ten_hour, fuel_load_hundred_hour, fuel_load_live_herbaceous,
+             fuel_load_live_woody, savr_one_hour, savr_live_herbaceous, savr_live_woody))
 
         # --- Convert all inputs to internal base units before storage ---
         fuel_bed_depth             = LengthUnits.toBaseUnits(fuel_bed_depth, length_units)

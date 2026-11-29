@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so a bad `is_reserved` can no longer let a standard model be cleared. `set_custom_fuel_model` now
   stores plain floats where it used to store 0-d arrays; the reference fixtures that recorded those
   arrays are regenerated with identical values.
+  NumPy timedeltas are rejected as physical values, and the setters convert any accepted real scalar
+  (an `int`, a `Fraction`, a NumPy number) to a float before unit conversion on both backends.
+  A registry pickled with those 0-d arrays is migrated when restored: zero-dimensional real arrays in
+  the physical fields become floats, including in a saved `BehaveRun` and its `auto` registry
+  snapshot. Fresh assignments stay strict.
 - The native `calculate_crowning_surface_fire_spread_rate` honors an explicit `S` (a tuple, an
   integer, or `np.int64`; a boolean dimension raises `TypeError` as in NumPy) so its output has the
   shape the Python reference returns, and the unused bed depth no longer adds an axis.

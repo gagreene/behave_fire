@@ -1,7 +1,9 @@
 """A fuel registry holds scalar values on every backend: reals, booleans for flags, and strings for text."""
 
+import pickle
 from collections import UserDict
 from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -28,7 +30,8 @@ COMPLEX_VALUES = [12 + 0j, 12 + 5j, 0j, np.complex128(12 + 0j), np.complex128(12
 CONTAINER_VALUES = [np.array(3.), np.array([3.]), np.array(3., dtype=object), np.array([3.], dtype=object),
                     np.ma.array([3.]), np.ma.array(3., mask=True), [3.], (3.,), {"c": 3.}, {3.}, frozenset({3.}),
                     np.array([5j], dtype=object), np.ma.array([5j], dtype=object, mask=[True]), [1 + 0j]]
-NON_NUMBERS = ["3", b"3", None, True, np.True_, Decimal(3), UserDict(), UserDict({"value": 5j})]
+NON_NUMBERS = ["3", b"3", None, True, np.True_, Decimal(3), np.timedelta64(3, "D"), np.timedelta64(72, "h"),
+               UserDict(), UserDict({"value": 5j})]
 INVALID_PHYSICAL = COMPLEX_VALUES + CONTAINER_VALUES + NON_NUMBERS
 INVALID_FLAGS = [1, 0, 1., "x", None, [True], (True,), {"a": True}, {}, np.array(True), 0j, 5j, np.complex64(1 + 0j),
                  UserDict(), UserDict({"value": 5j})]
@@ -44,6 +47,13 @@ def _cell():
                 wind_speed_units=6, wind_direction=np.array([[225.]]), wind_orientation_mode="RelativeToNorth",
                 slope=np.array([[10.]]), slope_units=1, aspect=np.array([[180.]]), canopy_cover=np.array([[.4]]),
                 canopy_height=np.array([[15.]]), crown_ratio=np.array([[.55]]), wind_height_mode="TenMeter")
+
+
+def _legacy(registry):
+    """Give model 256 the zero-dimensional physical values the pre-release setter stored."""
+    for field in PHYSICAL_FIELDS:
+        registry.fuel_models_[256][field] = np.array(float(registry.fuel_models_[256][field]))
+    return registry
 
 
 def _registry_class(registry_class):
@@ -170,6 +180,50 @@ def test_setters_accept_real_numbers_booleans_and_strings(registry_class):
     for flag in (True, False, np.bool_(True), np.bool_(False)):
         assert _setter_call(registry_class, is_dynamic=flag)
     assert _setter_call(registry_class, code="ABC", name=np.str_("custom"))
+
+
+@pytest.mark.parametrize("registry_class", REGISTRY_CLASSES)
+def test_setters_store_a_fraction_as_the_same_float(registry_class):
+    registry_class = _registry_class(registry_class)
+    stored = []
+    for value in (Fraction(3, 2), 1.5):
+        registry = registry_class()
+        assert registry.set_custom_fuel_model(256, "ZZ1", "custom", value, 0, *SETTER_ARGS[1:])
+        stored.append(registry.fuel_models_[256]["fuel_bed_depth"])
+    assert stored[0] == stored[1] and type(stored[0]) is float
+
+
+@pytest.mark.parametrize("registry_class", REGISTRY_CLASSES)
+def test_a_restored_legacy_registry_holds_floats_and_fresh_arrays_stay_rejected(registry_class):
+    registry_class = _registry_class(registry_class)
+    registry = registry_class()
+    assert registry.set_custom_fuel_model(256, "ZZ1", "custom", 3., 0, *SETTER_ARGS[1:])
+    expected = {field: registry.fuel_models_[256][field] for field in PHYSICAL_FIELDS}
+    restored = pickle.loads(pickle.dumps(_legacy(registry)))
+    for field, value in expected.items():
+        assert type(restored.fuel_models_[256][field]) is float
+        assert restored.fuel_models_[256][field] == value
+    assert restored.get_fuelbed_depth(256) == _registry_with_model_256().get_fuelbed_depth(256)
+    restored.fuel_models_[256]["fuel_bed_depth"] = np.array(3.)
+    with pytest.raises(TypeError, match="Fuel model 256 field fuel_bed_depth: "):
+        restored.get_fuelbed_depth(256, 1)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_a_restored_legacy_registry_runs_surface_and_the_run_snapshot_is_migrated(backend):
+    registry = _registry_with_model_256()
+    expected = BehaveRun(registry, backend=backend).do_surface_run(**_cell())["spread_rate"]
+    registry = pickle.loads(pickle.dumps(_legacy(registry)))
+    model = pickle.loads(pickle.dumps(BehaveRun(registry, backend=backend)))
+    np.testing.assert_array_equal(model.do_surface_run(**_cell())["spread_rate"], expected)
+    if backend == "auto":
+        snapshot = model._registry_snapshot
+        if snapshot is not None:
+            legacy = _legacy(snapshot.to_python())
+            snapshot._registry.fuel_models_.update(legacy.fuel_models_)
+            restored = pickle.loads(pickle.dumps(model))
+            record = restored._registry_snapshot.to_python().fuel_models_[256]
+            assert all(type(record[field]) is float for field in PHYSICAL_FIELDS)
 
 
 def test_complex_calculation_inputs_are_not_registry_data():
