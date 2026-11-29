@@ -169,22 +169,20 @@ def test_previous_fallback_hosts_require_native_choice():
 def test_pypi_publication_requires_a_tag_push():
     release = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
     jobs = release['jobs']
-    # A manual dispatch on a tag ref also has refs/tags/v*; only the tag push may publish to PyPI.
     assert jobs['publish-pypi']['if'] == ("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') "
                                           "&& vars.PYPI_PUBLISHING_ENABLED == 'true'")
-    assert release['on']['push']['tags'] == ['v*', 'testpypi-v*']
+    assert release['on']['push']['tags'] == ['v*']
+    target = release['on']['workflow_dispatch']['inputs']['target']
+    assert target['default'] == 'build-only'
     assert jobs['publish-testpypi']['if'] == (
-        "startsWith(github.ref, 'refs/tags/testpypi-v') && "
-        "(github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi')) "
-        "&& vars.TESTPYPI_PUBLISHING_ENABLED == 'true'")
+        "github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi' && "
+        "startsWith(github.ref, 'refs/heads/release/python-') && vars.TESTPYPI_PUBLISHING_ENABLED == 'true'")
     assert jobs['publish-pypi']['environment']['name'] == 'pypi'
     assert jobs['publish-testpypi']['environment']['name'] == 'testpypi'
+    assert jobs['validation']['needs'] == 'release-policy'
     policy = jobs['release-policy']['steps'][-1]['run']
-    assert 'A TestPyPI dispatch requires a testpypi-v* RC tag' in policy
-    assert 'refs/tags/testpypi-v*)\n' in policy
-    assert 'origin/pre_release' in policy
+    assert 'python tools/check_release_candidate.py "$GITHUB_REF" "$GITHUB_SHA"' in policy
     assert 'origin/master' in policy
-    assert 'A TestPyPI tag requires a release-candidate version' in policy
     assert 'git fetch --no-tags origin "$GITHUB_REF"' in policy
     assert 'git cat-file -t FETCH_HEAD' in policy
     assert """git rev-parse 'FETCH_HEAD^{commit}'""" in policy

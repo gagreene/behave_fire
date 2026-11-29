@@ -612,7 +612,7 @@ Useful tools under `tools/`: `compare_backends.py` (Rust versus the frozen Pytho
 
 Read [docs/CONTRIBUTION_PROCEDURES.md](docs/CONTRIBUTION_PROCEDURES.md) before opening a pull request. The procedures cover branch routing, commit rules, the local checks recorded in every pull request, and the rules for numerical changes.
 
-Next-release pull requests target `pre_release`, the integration branch for the next release. Rehearse Python release candidates on TestPyPI from `pre_release` with an annotated tag such as `testpypi-v0.1.0rc1`. Once the rehearsal passes, the owner promotes the final version into `master` through a pull request and authorizes its production tag. An urgent fix to released code uses a `hotfix/` branch from `master` and is merged back into `pre_release`. [Release procedure](docs/RELEASING.md)
+Next-release pull requests target `pre_release`. Rehearse Python on TestPyPI using a temporary version-only branch from the exact `pre_release` commit. Validate the standalone Rust crate before promotion. The owner then promotes the tested final version to `master` through a pull request. Urgent fixes use a `hotfix/` branch from `master` and merge back into `pre_release`. [Python release procedure](docs/RELEASING.md) · [Rust crate release procedure](docs/CRATES_IO.md)
 
 Before submitting a change:
 
