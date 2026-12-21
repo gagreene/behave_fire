@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for model-10 spread and length-to-width ratio. The Python default remains
   `'TwentyFoot'` and existing positional calls continue to work. The legacy
   Rust variant and Python input `TenMetre` remain supported.
+- Earlier Python Crown calls interpreted supplied wind as 20 ft wind. Recalculate
+  any Crown runs that supplied unadjusted 10 m wind with `wind_height_mode='TenMeter'`.
 
 ## [0.1.0] - 2026-11-29
 

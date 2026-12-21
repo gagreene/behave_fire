@@ -34,6 +34,7 @@ fn equivalent_wind_heights_produce_the_same_crown_result() {
     assert_eq!(WindHeight::TenMeter, TenMetre);
     let fuels = PreparedFuels::from_registry(&FuelModels::default());
     let fm10 = fuels.for_grid(10);
+    // This speed round-trips exactly through the height conversion in binary64.
     let input = CrownCell {
         wind_speed: 1320.,
         wind_direction: 270.,

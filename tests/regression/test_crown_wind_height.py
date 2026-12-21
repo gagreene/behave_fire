@@ -94,6 +94,10 @@ def test_fm204_equivalent_heights_and_legacy_positional_call(route, cover):
     if isinstance(run, BehaveRun):
         assert run.backend_in_use == backend
     _assert_crown_equivalent(ten, legacy)
+    for alias in ('TenMetre', '10m'):
+        result = run.do_crown_run(ten_surface, **_fm204(16.1), **crown_settings, wind_height_mode=alias)
+        for key in ten:
+            np.testing.assert_array_equal(result[key], ten[key], err_msg=key)
     for key in legacy:
         np.testing.assert_array_equal(twenty[key], legacy[key], err_msg=key)
     if cover == 55:
