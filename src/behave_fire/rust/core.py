@@ -569,6 +569,7 @@ class BehaveRun(_NativeState):
             canopy_bulk_density_units: int=0,
             moisture_foliar: int | float | np.ndarray=100.0,
             out_units: dict | None=None,
+            wind_height_mode: str='TwentyFoot',
     ) -> dict:
         """Run the vectorized crown fire pipeline.
 
@@ -735,6 +736,8 @@ class BehaveRun(_NativeState):
             2  KilowattSecondsPerSquareMeter
             =  ==============================
 
+        :param wind_height_mode: Open wind measurement height, ``'TwentyFoot'`` (default)
+            or ``'TenMeter'``. Use the same declaration as for the supplied Surface run.
         :return: dict in the requested output units.
         """
         conversions = {}
@@ -755,7 +758,8 @@ class BehaveRun(_NativeState):
             wind_speed=wind_speed_fpm, wind_speed_units=0, wind_direction=wind_direction,
             wind_orientation_mode=wind_orientation_mode, slope=slope_deg, slope_units=0, aspect=aspect,
             canopy_base_height=cbh_ft, canopy_height=ch_ft, canopy_bulk_density=cbd_pcf,
-            moisture_foliar=moisture_foliar, _pipeline={'conversions': conversions}))
+            moisture_foliar=moisture_foliar, wind_height_mode=wind_height_mode,
+            _pipeline={'conversions': conversions}))
         return _apply_out_units(results, out_units or {}, _CROWN_KEY_CONVERTERS)
 
     @_threaded_method

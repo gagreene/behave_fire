@@ -84,7 +84,10 @@ pub struct CrownPlan {
 }
 
 impl CrownPlan {
-    /// Construct controls; model-10 WAF remains 0.4 unless a stage is overridden.
+    /// Bind the wind orientation and measurement height for Crown.
+    ///
+    /// Use `SurfaceOptions::default()` for twenty-foot wind, or set `wind_height`
+    /// to `WindHeight::TenMeter` for ten-metre wind. Model-10 WAF remains 0.4.
     pub const fn new(options: SurfaceOptions) -> Self {
         Self { options }
     }

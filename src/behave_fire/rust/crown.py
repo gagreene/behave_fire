@@ -125,6 +125,7 @@ def calculate_crown_surface_fire(
         slope_deg: float | np.ndarray,
         aspect: float | np.ndarray,
         canopy_height: float | np.ndarray,
+        wind_height_mode: str='TwentyFoot',
 ) -> dict:
     """Dispatch to the standalone native implementation.
 
@@ -142,6 +143,7 @@ def calculate_crown_surface_fire(
     :param slope_deg: Input matching the reference API.
     :param aspect: Input matching the reference API.
     :param canopy_height: Input matching the reference API.
+    :param wind_height_mode: ``'TwentyFoot'`` (default) or ``'TenMeter'``, as in Surface.
     :return: Owned native calculation result.
     """
     return _call('crown.calculate_crown_surface_fire', locals())
@@ -262,6 +264,7 @@ def run_crown_fire(
         canopy_height: float | np.ndarray=0.0,
         canopy_bulk_density: float | np.ndarray=0.0,
         moisture_foliar: float | np.ndarray=100.0,
+        wind_height_mode: str='TwentyFoot',
 ) -> dict:
     """Dispatch to the standalone native implementation.
 
@@ -284,6 +287,7 @@ def run_crown_fire(
     :param canopy_height: Input matching the reference API.
     :param canopy_bulk_density: Input matching the reference API.
     :param moisture_foliar: Input matching the reference API.
+    :param wind_height_mode: ``'TwentyFoot'`` (default) or ``'TenMeter'``, as in Surface.
     :return: Owned native calculation result.
     """
     return _call('crown.run_crown_fire', locals())

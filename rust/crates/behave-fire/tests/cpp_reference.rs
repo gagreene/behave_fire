@@ -148,7 +148,7 @@ fn surface_options(case: &Value) -> SurfaceOptions {
         },
         wind_height: match wind_height {
             "TwentyFoot" => WindHeight::TwentyFoot,
-            "TenMeter" => WindHeight::TenMetre,
+            "TenMeter" => WindHeight::TenMeter,
             unknown => panic!("unsupported wind_height: {unknown}"),
         },
         waf_method: match waf_method {
@@ -418,7 +418,7 @@ fn surface_controls_preserve_defaults_and_honor_optional_modes() {
     case["moisture_mode"] = json!("BySizeClass");
     for (height, expected_height) in [
         ("TwentyFoot", WindHeight::TwentyFoot),
-        ("TenMeter", WindHeight::TenMetre),
+        ("TenMeter", WindHeight::TenMeter),
     ] {
         for (orientation, expected_orientation) in [
             ("North", WindOrientation::North),

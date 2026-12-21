@@ -215,6 +215,7 @@ def calculate_crown_surface_fire(
         slope_deg: float | np.ndarray,
         aspect: float | np.ndarray,
         canopy_height: float | np.ndarray,
+        wind_height_mode: str = 'TwentyFoot',
 ) -> dict:
     """Run crown spread with FM10 and compute its length-to-width ratio.
 
@@ -225,13 +226,14 @@ def calculate_crown_surface_fire(
     :param m100h: Hundred-hour dead fuel moisture fraction.
     :param mlh: Live herbaceous fuel moisture fraction.
     :param mlw: Live woody fuel moisture fraction.
-    :param wind_speed: Open wind speed at 20 ft, in ``wind_speed_units``.
+    :param wind_speed: Open wind speed in ``wind_speed_units`` at the declared height.
     :param wind_speed_units: SpeedUnitsEnum value.
     :param wind_direction: Wind direction in degrees.
     :param wind_orientation_mode: Reference direction for the wind angle.
     :param slope_deg: Slope in degrees.
     :param aspect: Downslope bearing in degrees.
     :param canopy_height: Canopy height in feet.
+    :param wind_height_mode: ``'TwentyFoot'`` (default) or ``'TenMeter'``, as in Surface.
     :return: FM10 intermediates, crown surface results, active crown spread
         rate, and crown length-to-width ratio.
     """
@@ -255,11 +257,12 @@ def calculate_crown_surface_fire(
     ib_crown = calc_fuelbed_intermediates(p=p_crown)
     ri_crown = calc_reaction_intensity(ib=ib_crown)
 
+    twenty_foot_wind = calculate_twenty_foot_wind_speed(wind_speed, wind_speed_units, wind_height_mode)
     crown_surface = run_surface_fire(
         ri=ri_crown,
         ib=ib_crown,
-        wind_speed=wind_speed,
-        wind_speed_units=wind_speed_units,
+        wind_speed=twenty_foot_wind,
+        wind_speed_units=SpeedUnits.SpeedUnitsEnum.FeetPerMinute,
         wind_direction=wind_direction,
         wind_orientation_mode=wind_orientation_mode,
         slope=slope_deg,
@@ -274,10 +277,7 @@ def calculate_crown_surface_fire(
 
     crown_ros = 3.34 * crown_surface['spread_rate']
     # Rothermel (1991), Equation 10 uses open wind at 20 ft.
-    twenty_foot_wind_mph = speed_from_base(
-        calculate_twenty_foot_wind_speed(wind_speed, wind_speed_units),
-        SpeedUnits.SpeedUnitsEnum.MilesPerHour,
-    )
+    twenty_foot_wind_mph = speed_from_base(twenty_foot_wind, SpeedUnits.SpeedUnitsEnum.MilesPerHour)
     twenty_foot_wind_mph = np.broadcast_to(twenty_foot_wind_mph, crown_ros.shape)
     crown_lwr = np.where(twenty_foot_wind_mph > 1e-7, 1.0 + 0.125 * twenty_foot_wind_mph, 1.0)
 
@@ -460,7 +460,8 @@ def run_crown_fire(
         canopy_base_height: float | np.ndarray = 0.0,
         canopy_height: float | np.ndarray = 0.0,
         canopy_bulk_density: float | np.ndarray = 0.0,
-        moisture_foliar: float | np.ndarray = 100.0
+        moisture_foliar: float | np.ndarray = 100.0,
+        wind_height_mode: str = 'TwentyFoot',
 ) -> dict:
     """
     Vectorized crown fire calculations.
@@ -468,6 +469,28 @@ def run_crown_fire(
     This driver runs the step functions in order for a continuous crown fire
     run. Each step function is also available for callers that need a specific
     intermediate component.
+
+    :param surface_results: Surface spread, intensity, and heat in base units.
+    :param lut: Fuel property lookup arrays.
+    :param fuel_model_grid: Fuel model identifier grid.
+    :param m1h: One-hour dead fuel moisture fraction.
+    :param m10h: Ten-hour dead fuel moisture fraction.
+    :param m100h: Hundred-hour dead fuel moisture fraction.
+    :param mlh: Live herbaceous fuel moisture fraction.
+    :param mlw: Live woody fuel moisture fraction.
+    :param wind_speed: Open wind speed in ``wind_speed_units`` at the declared height.
+    :param wind_speed_units: SpeedUnitsEnum value.
+    :param wind_direction: Wind direction in degrees.
+    :param wind_orientation_mode: Reference direction for the wind angle.
+    :param slope: Terrain slope in ``slope_units``.
+    :param slope_units: SlopeUnitsEnum value.
+    :param aspect: Downslope bearing in degrees.
+    :param canopy_base_height: Canopy base height in feet.
+    :param canopy_height: Canopy height in feet.
+    :param canopy_bulk_density: Canopy bulk density in pounds per cubic foot.
+    :param moisture_foliar: Foliar moisture in percent.
+    :param wind_height_mode: ``'TwentyFoot'`` (default) or ``'TenMeter'``, as in Surface.
+    :return: Crown spread, geometry, intensity, and classification in base units.
     """
     inputs = coerce_crown_fire_inputs(
         fuel_model_grid=_fuel_model_indices(fuel_model_grid),
@@ -498,6 +521,7 @@ def run_crown_fire(
         slope_deg=inputs['slope_deg'],
         aspect=inputs['aspect'],
         canopy_height=inputs['ch'],
+        wind_height_mode=wind_height_mode,
     )
     crown_ros = crown_surface['crown_fire_spread_rate']
 

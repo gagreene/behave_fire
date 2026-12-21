@@ -294,6 +294,8 @@ print(f"Backend      : {runner.backend_in_use}")
 
 `do_crown_run` reads `spread_rate`, `fireline_intensity`, and `heat_per_unit_area` from `surface_results` in base units (ft/min, BTU/ft/s, and BTU/ft²) without conversion. Pass a surface run made without `out_units`, and convert results separately for display.
 
+For wind measured at 10 m, pass its measured speed and `wind_height_mode='TenMeter'` to both `do_surface_run` and `do_crown_run`. Both default to `'TwentyFoot'`. Crown converts 10 m wind to 20 ft wind by dividing by 1.15 and applies its fixed model-10 wind adjustment factor of 0.4 for spread. The Crown length-to-width ratio uses open 20 ft wind.
+
 ```python
 surface_base = runner.do_surface_run(**surface_inputs)   # base units for the crown run
 

@@ -79,7 +79,7 @@ class _Grid:
         :param keep: Additional fields retained after automatic completion.
         :param threads: Worker count; zero selects available parallelism.
         :param wind_orientation_mode: RelativeToUpslope or RelativeToNorth.
-        :param wind_height_mode: TwentyFoot or TenMetre.
+        :param wind_height_mode: 'TwentyFoot' or 'TenMeter'.
         :param waf_method: CrownRatio or UserInput for Surface; Crown uses its fixed factor.
         :param overrides: Persistent derived-field overrides retained by resets.
         :param fuelbed: Complete supplied Surface fuelbed mapping, or None for fuel particles.
