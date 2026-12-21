@@ -82,7 +82,7 @@ impl<'a> Program<'a> {
                     ),
                 ),
             };
-            let twenty = if self.options.wind_height == WindHeight::TenMetre {
+            let twenty = if self.options.wind_height == WindHeight::TenMeter {
                 speed / 1.15
             } else {
                 speed

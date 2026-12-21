@@ -15,7 +15,7 @@ pub fn crown(arguments: &PreparedArguments<'_>) -> SurfaceOptions {
 
 pub fn height(value: &str) -> WindHeight {
     if contains(value, "10") || contains(value, "ten") {
-        WindHeight::TenMetre
+        WindHeight::TenMeter
     } else {
         WindHeight::TwentyFoot
     }

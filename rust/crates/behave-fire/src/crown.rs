@@ -3,7 +3,8 @@ use crate::math::np_max;
 
 use crate::{
     engine::{
-        CrownCell, PreparedFuel, SurfaceCell, SurfaceOptions, SurfacePlan, SurfaceTweaks, WafMethod,
+        CrownCell, PreparedFuel, SurfaceCell, SurfaceOptions, SurfacePlan, SurfaceTweaks,
+        WafMethod, WindHeight,
     },
     surface::{self, FuelbedIntermediates, Particles, SurfaceResult},
     units::SpeedUnit,
@@ -434,7 +435,17 @@ fn calculate_fm10_surface<const FINISH: u8, const STRICT: bool>(
             fuel.reaction_intensity(&ib_crown)
         }
     });
+    let wind20 = surface::calculate_twenty_foot_wind_speed(
+        x.wind_speed,
+        SpeedUnit::FeetPerMinute,
+        options.wind_height,
+    );
+    let normalized = SurfaceCell {
+        wind_speed: wind20,
+        ..*x
+    };
     let controls = SurfaceOptions {
+        wind_height: WindHeight::TwentyFoot,
         waf_method: WafMethod::UserInput,
         ..*options
     };
@@ -443,12 +454,8 @@ fn calculate_fm10_surface<const FINISH: u8, const STRICT: bool>(
         ..tweaks
     };
     let plan = SurfacePlan::new(controls);
-    let crown_surface = plan.run_with_wind::<FINISH, true>(x, &ib_crown, configured, wind);
-    let wind20 = surface::calculate_twenty_foot_wind_speed(
-        x.wind_speed,
-        SpeedUnit::FeetPerMinute,
-        options.wind_height,
-    );
+    let crown_surface =
+        plan.run_with_wind::<FINISH, true>(&normalized, &ib_crown, configured, wind);
     CrownSurfaceResult {
         p_crown,
         ib_crown,

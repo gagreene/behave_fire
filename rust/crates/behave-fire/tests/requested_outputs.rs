@@ -25,7 +25,7 @@ fn fused_crown_matches_scalar_f64_composition_across_options_and_numeric_fuels()
         }
         let fuels = PreparedFuels::from_rows(rows).unwrap();
         for orientation in [WindOrientation::Upslope, WindOrientation::North] {
-            for height in [WindHeight::TwentyFoot, WindHeight::TenMetre] {
+            for height in [WindHeight::TwentyFoot, WindHeight::TenMeter] {
                 for herb in [0.3, 0.8, 2.] {
                     let plan = CrownPlan::new(SurfaceOptions {
                         wind_orientation: orientation,

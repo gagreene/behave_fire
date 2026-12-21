@@ -66,7 +66,7 @@ fn options(value: &Value) -> SurfaceOptions {
         .unwrap_or("")
         .to_ascii_lowercase();
     if height.contains("10") || height.contains("ten") {
-        result.wind_height = WindHeight::TenMetre;
+        result.wind_height = WindHeight::TenMeter;
     }
     if value["waf_method"]
         .as_str()

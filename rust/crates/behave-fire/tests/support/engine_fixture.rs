@@ -63,7 +63,7 @@ pub fn crown_expected(inputs: &Value, output: &Value, field: &str, index: usize)
 pub fn height(value: &str) -> WindHeight {
     let value = value.to_ascii_lowercase();
     if value.contains("10") || value.contains("ten") {
-        WindHeight::TenMetre
+        WindHeight::TenMeter
     } else {
         WindHeight::TwentyFoot
     }

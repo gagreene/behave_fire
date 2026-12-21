@@ -66,7 +66,7 @@ fn nondefault_options_and_persistent_overrides_survive_the_run_bundle() {
     let fuels = PreparedFuels::from_registry(&FuelModels::default());
     let options = SurfaceOptions {
         wind_orientation: WindOrientation::North,
-        wind_height: WindHeight::TenMetre,
+        wind_height: WindHeight::TenMeter,
         waf_method: WafMethod::UserInput,
     };
     let plan = SurfacePlan::new(options);
@@ -177,7 +177,7 @@ fn static_surface_wind_context_matches_uncached_composition_with_options_and_ove
     let fuels = PreparedFuels::from_registry(&FuelModels::default());
     for id in [1, 4, 10, 101, 124] {
         for orientation in [WindOrientation::North, WindOrientation::Upslope] {
-            for height in [WindHeight::TwentyFoot, WindHeight::TenMetre] {
+            for height in [WindHeight::TwentyFoot, WindHeight::TenMeter] {
                 for injected in [false, true] {
                     let plan = SurfacePlan::new(SurfaceOptions {
                         wind_orientation: orientation,
