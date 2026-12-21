@@ -416,6 +416,7 @@ crown = runner.do_crown_run(
     moisture_units       = 0,          # Fraction (data stored as 0–1)
     wind_speed           = wind_speed_kmh,
     wind_speed_units     = 6,
+    wind_height_mode     = surface_inputs['wind_height_mode'],
     wind_direction       = wind_dir_grid,
     wind_orientation_mode= 'RelativeToNorth',
     slope                = slope_pct,

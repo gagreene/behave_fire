@@ -307,6 +307,7 @@ crown = runner.do_crown_run(
     mlw=np.array([[0.90]]),
     wind_speed          = np.array([[25.0]]),
     wind_speed_units    = 6,
+    wind_height_mode    = surface_inputs['wind_height_mode'],
     wind_direction      = np.array([[225.0]]),
     wind_orientation_mode = 'RelativeToNorth',
     slope               = np.array([[20.0]]),
