@@ -169,4 +169,4 @@ Project-owned code is MIT licensed. The crate retains the
 earlier float32 compatibility code. The float64 migration removed the
 NumPy-derived exponential implementation and the bundled Intel SVML `atan2`
 assembly. The original source revisions and attribution are recorded in
-[NOTICE](NOTICE).
+the [crate NOTICE](https://github.com/gagreene/behave_fire/blob/pre_release/rust/crates/behave-fire/NOTICE).
