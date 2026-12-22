@@ -16,8 +16,17 @@ pub enum WindHeight {
     /// Standard twenty-foot wind.
     #[default]
     TwentyFoot,
-    /// Ten-metre wind, converted to twenty-foot wind by dividing by 1.15.
+    /// Legacy spelling of [`WindHeight::TenMeter`].
     TenMetre,
+}
+
+impl WindHeight {
+    /// Wind measured at 10 m, converted to 20 ft wind by dividing by 1.15.
+    ///
+    /// Import `WindHeight` and use `WindHeight::TenMeter`. This constant has the
+    /// same value and `Debug` spelling as the existing [`Self::TenMetre`] variant.
+    #[allow(non_upper_case_globals)]
+    pub const TenMeter: Self = Self::TenMetre;
 }
 
 /// Method for converting open wind to midflame wind.

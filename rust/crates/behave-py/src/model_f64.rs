@@ -577,7 +577,7 @@ pub(crate) fn options(values: BTreeMap<String, u8>) -> PyResult<SurfaceOptions> 
     };
     let height = match values.get("wind_height").copied().unwrap_or(0) {
         0 => WindHeight::TwentyFoot,
-        1 => WindHeight::TenMetre,
+        1 => WindHeight::TenMeter,
         _ => return Err(PyValueError::new_err("invalid wind height")),
     };
     let waf = match values.get("waf_method").copied().unwrap_or(0) {

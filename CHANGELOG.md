@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-21
+
+- Crown accepts `wind_height_mode='TenMeter'` in the Python API and
+  `WindHeight::TenMeter` in the Rust plan. Crown uses the equivalent 20 ft wind
+  for model-10 spread and length-to-width ratio. The Python default remains
+  `'TwentyFoot'` and existing positional calls continue to work. The legacy
+  Rust variant and Python input `TenMetre` remain supported.
+- Earlier Python Crown calls interpreted supplied wind as 20 ft wind. Recalculate
+  any Crown runs that supplied unadjusted 10 m wind with `wind_height_mode='TenMeter'`.
+
 ## [0.1.0] - 2026-11-29
 
 - Rehearse Python release candidates on TestPyPI from `pre_release` with an

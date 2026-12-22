@@ -55,6 +55,10 @@ and flame length. Undefined-fuel output masking remains the final step.
 and a borrowed prepared model-10 fuel. `CrownTweaks` provides internal Surface
 overrides, critical intensity/rate overrides, and a fraction-burned override.
 The model-10 particles, fuelbed, and reaction are calculated once and reused.
+Set `SurfaceOptions.wind_height` to `WindHeight::TenMeter` on both the Surface
+and Crown plans when the supplied wind was measured at 10 m. Import `WindHeight`
+and use the qualified associated constant `WindHeight::TenMeter`. The enum
+variant and its `Debug` spelling remain `TenMetre` for compatibility.
 The supplied slope is retained, matching Python's frozen behavior even though
 the inspected C++ Rothermel path resets it.
 

@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "behave-fire"
 dynamic = ["version"]
-description = "Vectorized Python port of the USFS BEHAVE wildfire fire-behavior modeling system"
+description = "Vectorized Python implementation of the USFS BEHAVE wildfire fire-behavior modeling system"
 readme = {file = "README.md", content-type = "text/markdown; charset=UTF-8; variant=GFM"}
 license = "MIT AND BSD-3-Clause"
 license-files = ["LICENSE", "NOTICE", "LICENSES/NumPy-BSD-3-Clause.txt", "LICENSES/Intel-SVML-BSD-3-Clause.txt"]

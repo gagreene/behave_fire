@@ -750,6 +750,7 @@ class BehaveRun:
             canopy_bulk_density_units: int = 0,
             moisture_foliar: int | float | np.ndarray = 100.0,
             out_units: dict | None = None,
+            wind_height_mode: str = 'TwentyFoot',
     ) -> dict:
         """
         Run the vectorized crown fire pipeline.
@@ -914,6 +915,8 @@ class BehaveRun:
             2  KilowattSecondsPerSquareMeter
             =  ==============================
 
+        :param wind_height_mode: Open wind measurement height, ``'TwentyFoot'`` (default)
+            or ``'TenMeter'``. Use the same declaration as for the supplied Surface run.
         :return: dict in the requested output units.
         """
         wind_speed_fpm = speed_to_base(
@@ -949,6 +952,7 @@ class BehaveRun:
             canopy_height=ch_ft,
             canopy_bulk_density=cbd_pcf,
             moisture_foliar=moisture_foliar,
+            wind_height_mode=wind_height_mode,
         )
         return _apply_out_units(results, out_units or {}, _CROWN_KEY_CONVERTERS)
 

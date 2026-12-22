@@ -198,7 +198,7 @@ pub fn calculate_twenty_foot_wind_speed(
     wind_height_mode: crate::engine::WindHeight,
 ) -> f64 {
     let value = wind_speed_units.to_base(wind_speed);
-    if wind_height_mode == crate::engine::WindHeight::TenMetre {
+    if wind_height_mode == crate::engine::WindHeight::TenMeter {
         value / 1.15
     } else {
         value

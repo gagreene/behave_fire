@@ -141,7 +141,7 @@ fn surface_session_matches_configured_full_run_including_undefined_fuel() {
             raster,
             plan: SurfacePlan::new(SurfaceOptions {
                 wind_orientation: WindOrientation::North,
-                wind_height: WindHeight::TenMetre,
+                wind_height: WindHeight::TenMeter,
                 waf_method: waf,
             }),
             source: SurfaceSource::Fuels(&fuels),

@@ -1,7 +1,7 @@
 //! Crown spatial and selected final outputs depend on their physical inputs.
-use behave_fire::crown::assign_final_crown_fire_behavior;
+use behave_fire::crown::{assign_final_crown_fire_behavior, SurfaceFireInputs};
 use behave_fire::engine::{
-    CrownCell, CrownPlan, CrownSpatial, PreparedFuels, SurfaceOptions, WindHeight,
+    CrownCell, CrownPlan, CrownSpatial, PreparedFuels, SurfaceOptions, WafMethod, WindHeight,
 };
 use behave_fire::FuelModels;
 
@@ -26,13 +26,61 @@ fn crown_final_surface_flame_uses_byram_cutoff_and_selected_intensity() {
     }
 }
 
+// ---- crown full plan ----
+#[test]
+fn equivalent_wind_heights_produce_the_same_crown_result() {
+    use WindHeight::TenMetre;
+
+    assert_eq!(WindHeight::TenMeter, TenMetre);
+    let fuels = PreparedFuels::from_registry(&FuelModels::default());
+    let fm10 = fuels.for_grid(10);
+    // This speed round-trips exactly through the height conversion in binary64.
+    let input = CrownCell {
+        wind_speed: 1320.,
+        wind_direction: 270.,
+        canopy_base_height: 6.,
+        canopy_height: 52.,
+        canopy_bulk_density: 0.02,
+        ..CrownCell::default()
+    };
+    let ten_meter_input = CrownCell {
+        wind_speed: input.wind_speed * 1.15,
+        ..input
+    };
+    let mut supplied = SurfaceFireInputs::new();
+    supplied.surface_ros = 41.;
+    supplied.surface_fli = 200.;
+    supplied.surface_hpua = 1900.;
+    let twenty = CrownPlan::default();
+    let ten = CrownPlan::new(SurfaceOptions {
+        wind_height: WindHeight::TenMeter,
+        waf_method: WafMethod::UserInput,
+        ..SurfaceOptions::default()
+    });
+    let expected = twenty.run_cell(&input, &supplied, fm10, Default::default());
+    assert_eq!(
+        ten.run_cell(&ten_meter_input, &supplied, fm10, Default::default()),
+        expected
+    );
+    assert_ne!(
+        twenty.run_cell(&ten_meter_input, &supplied, fm10, Default::default()),
+        expected
+    );
+    assert_eq!(
+        ten.prepare_surface(&ten_meter_input, fm10, Default::default())
+            .crown_surface
+            .midflame_wind_speed,
+        528.
+    );
+}
+
 // ---- spatial spread inputs ----
 #[test]
 fn crown_ratio_uses_twenty_foot_wind_independent_of_spread() {
     let fuels = PreparedFuels::from_registry(&FuelModels::default());
     for (height, speed, expected) in [
         (WindHeight::TwentyFoot, 1320., 2.8749999994),
-        (WindHeight::TenMetre, 1518., 2.8749999994),
+        (WindHeight::TenMeter, 1518., 2.8749999994),
         (WindHeight::TwentyFoot, 0., 1.),
         (WindHeight::TwentyFoot, f64::NAN, f64::NAN),
     ] {

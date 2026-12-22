@@ -599,6 +599,7 @@ class BehaveRun:
             canopy_bulk_density_units: int = 0,
             moisture_foliar: int | float | np.ndarray = 100.0,
             out_units: dict | None = None,
+            wind_height_mode: str = 'TwentyFoot',
     ) -> dict:
         """Forward do_crown_run to the selected backend.
 
@@ -628,6 +629,7 @@ class BehaveRun:
         :param canopy_bulk_density_units: Passed unchanged to the selected backend.
         :param moisture_foliar: Passed unchanged to the selected backend.
         :param out_units: Passed unchanged to the selected backend.
+        :param wind_height_mode: ``'TwentyFoot'`` (default) or ``'TenMeter'``, as in Surface.
         :return: The selected backend result, preserving its array semantics.
         """
         return self._invoke("do_crown_run",
@@ -654,6 +656,7 @@ class BehaveRun:
             canopy_bulk_density_units=canopy_bulk_density_units,
             moisture_foliar=moisture_foliar,
             out_units=out_units,
+            wind_height_mode=wind_height_mode,
         )
 
     def do_surface_run(
